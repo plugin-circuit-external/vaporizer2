@@ -18,6 +18,7 @@
 */
 
 //[Headers] You can add your own extra header files here...
+#include "../VASTUtils/VASTIcons.h"
 #include "../../Engine/VASTEngineHeader.h"
 #include "../VASTAudioProcessorEditor.h"
 #include "../VASTControls/VASTComboPreset.h"
@@ -165,7 +166,7 @@ void VASTValueTreeItem::itemClicked(const MouseEvent &e) {
 		else if ((this->getID() == "presetfolder") || (this->getID() == "folder")) {
 			PopupMenu mainMenu;
 			mainMenu.setLookAndFeel(_processor->getCurrentVASTLookAndFeel());
-			mainMenu.addItem(1, "Manage preset files and folders", true);
+			mainMenu.addItem(1, TRANS("Import preset files ..."), true);
 			mainMenu.addSeparator();
 			mainMenu.showMenuAsync(PopupMenu::Options().withTargetComponent(e.eventComponent).withTargetScreenArea(juce::Rectangle<int>{}.withPosition(Desktop::getMousePosition())),
 				juce::ModalCallbackFunction::create([this](int result) {
@@ -178,12 +179,14 @@ void VASTValueTreeItem::itemClicked(const MouseEvent &e) {
 					//FileChooser myChooser(TRANS("Organize preset files and folders  (right click in dialog)"), initialFile, "*.vvp", true, false, _presetComponent);
 					//if (myChooser.browseForMultipleFilesToOpen())
 
-					myChooser = std::make_unique<FileChooser>(TRANS("Organize preset files and folders  (right click in dialog)"), initialFile, "*.vvp");
+					myChooser = std::make_unique<FileChooser>(TRANS("Import preset files ..."), initialFile, "*.vvp");
 					myChooser->launchAsync(FileBrowserComponent::openMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::canSelectMultipleItems,
-						[this](const FileChooser& fileChooser) {
-						File wtFile(fileChooser.getResult());
-						//Do nothing here
-						_presetComponent->reloadPresets();
+						[processor = _processor, component = Component::SafePointer<VASTPresetComponent>(_presetComponent)](const FileChooser& fileChooser) { //the list can be rebuilt while the dialog is open
+						for (const auto& file : fileChooser.getResults())
+							if (file.getFileExtension().equalsIgnoreCase(".vvp"))
+								file.copyFileTo(File(processor->m_UserPresetRootFolder).getNonexistentChildFile(file.getFileNameWithoutExtension(), ".vvp", false));
+						if (component != nullptr)
+							component->reloadPresets();
 					});
 				}
 			}));
@@ -844,7 +847,7 @@ void VASTPresetComponent::clearFilter() {
 }
 
 void VASTPresetComponent::reloadPresets() {
-	myProcessor->m_presetData.reloadPresetArray(false);
+	myProcessor->m_presetData.reloadPresetArray();
 	setSearchVector();
 }
 
@@ -1655,31 +1658,7 @@ END_JUCER_METADATA
 //==============================================================================
 // Binary resources - be careful not to edit any of these sections!
 
-// JUCER_RESOURCE: folder_fill_svg, 1128, "../../../Resources/Icons/folder_fill.svg"
-static const unsigned char resource_VASTPresetComponent_folder_fill_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,56,
-34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,48,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,
-47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,
-45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,
-105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,102,111,108,100,101,114,95,102,105,108,108,32,91,35,49,55,55,55,93,60,47,116,105,116,108,101,62,
-10,32,32,32,32,60,100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,
-32,32,32,60,103,32,105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,
-110,101,34,32,102,105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,
-105,101,119,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,50,50,48,46,48,48,48,48,48,48,44,32,45,49,49,57,57,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,
-35,70,70,70,70,70,70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,
-48,48,48,48,48,48,44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,49,56,52,44,49,48,52,53,46,48,48,48,53,32,76,49,56,52,
-44,49,48,53,55,46,48,48,48,53,32,67,49,56,52,44,49,48,53,56,46,49,48,53,53,32,49,56,51,46,49,48,53,44,49,48,53,57,46,48,48,48,53,32,49,56,50,44,49,48,53,57,46,48,48,48,53,32,76,49,54,54,44,49,48,53,57,
-46,48,48,48,53,32,67,49,54,52,46,56,57,53,44,49,48,53,57,46,48,48,48,53,32,49,54,52,44,49,48,53,56,46,49,48,53,53,32,49,54,52,44,49,48,53,55,46,48,48,48,53,32,76,49,54,52,44,49,48,52,49,46,48,48,48,53,
-32,67,49,54,52,44,49,48,51,57,46,56,57,53,53,32,49,54,52,46,56,57,53,44,49,48,51,57,46,48,48,48,53,32,49,54,54,44,49,48,51,57,46,48,48,48,53,32,76,49,55,50,44,49,48,51,57,46,48,48,48,53,32,67,49,55,51,
-46,49,48,53,44,49,48,51,57,46,48,48,48,53,32,49,55,52,44,49,48,51,57,46,56,57,53,53,32,49,55,52,44,49,48,52,49,46,48,48,48,53,32,76,49,55,52,44,49,48,52,50,46,48,48,48,53,32,67,49,55,52,44,49,48,52,50,
-46,53,53,50,53,32,49,55,52,46,52,52,56,44,49,48,52,51,46,48,48,48,53,32,49,55,53,44,49,48,52,51,46,48,48,48,53,32,76,49,56,50,44,49,48,52,51,46,48,48,48,53,32,67,49,56,51,46,49,48,53,44,49,48,52,51,46,
-48,48,48,53,32,49,56,52,44,49,48,52,51,46,56,57,53,53,32,49,56,52,44,49,48,52,53,46,48,48,48,53,34,32,105,100,61,34,102,111,108,100,101,114,95,102,105,108,108,45,91,35,49,55,55,55,93,34,62,60,47,112,97,
-116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTPresetComponent::folder_fill_svg = (const char*) resource_VASTPresetComponent_folder_fill_svg;
-const int VASTPresetComponent::folder_fill_svgSize = 1128;
-
-
+VAST_ICON(VASTPresetComponent, folder_fill)
 //[EndFile] You can add extra defines here...
 //[/EndFile]
 

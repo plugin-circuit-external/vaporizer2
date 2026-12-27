@@ -38,7 +38,7 @@ VASTFFTSingletonFactory::~VASTFFTSingletonFactory() {
 #endif
 }
 
-void VASTFFTSingletonFactory::performFFT(const juce::dsp::Complex<float>* input, juce::dsp::Complex<float>* output, bool inverse) {
+void VASTFFTSingletonFactory::performFFT(const juce::dsp::Complex<float>* input, juce::dsp::Complex<float>* output, bool inverse, bool whilePlaying) {
 	
 #ifdef VAST_FFT_MUFFT
 	ScopedLock sl(FFTLock);
@@ -54,7 +54,7 @@ void VASTFFTSingletonFactory::performFFT(const juce::dsp::Complex<float>* input,
 #endif
 
 #ifdef VAST_FFT_FFTW3
-	m_fft.perform(input, output, inverse);
+	(whilePlaying ? m_fftWhilePlaying : m_fft).perform(input, output, inverse);
 
 	if (inverse) {
 		auto n = m_fft.getSize();

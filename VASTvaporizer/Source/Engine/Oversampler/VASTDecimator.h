@@ -4,7 +4,6 @@ VAST Dynamics Audio Software (TM)
 
 #pragma once
 #include "../VASTEngineHeader.h"
-#include "VASTRateConvertor.h"
 #ifdef __aarch64__ //arm64
 	#include "../../sse2neon.h"
 #else
@@ -19,34 +18,25 @@ const unsigned int halfrate_max_M = 6;
 class alignas(16) CDecimator //alignas(16) is important
 {
 public:
-	CDecimator(void);
-	virtual ~CDecimator(void);
-	void init(int L, int FIRLen, float *pIRBuffer);
-	// flush buffers
+	CDecimator();
+
+	void init(const float* impulseResponse); // C_FACTOR4_IR_LENGTH values
 	void reset();
 
+	// By two, with allpasses side by side: the HalfRateFilter of Surge (GPL-3.0, https://github.com/surge-synthesizer/surge)
 	void decimateSamples2(float* pLeftDeciBuffer, float* pRightDeciBuffer, 
 		int numSamples = 64,
 		float* outL = 0,
 		float* outR = 0); // process in-place. the new block will be half the size
-	void decimateSamples4(float* pLeftDeciBuffer, float* pRightDeciBuffer, float& ynL, float& ynR);
-	bool decimateNextOutputSample4(float xnL, float xnR, float& fLeftOutput, float& fRightOutput, int i);
+	// By four, with the impulse response: takes four samples of each channel, gives one
+	void decimateSamples4(const float* left, const float* right, float& outLeft, float& outRight);
 
 private:
-	float *m_pIRBuffer;
-
-	// buffers for the transversal delay lines, one for each input
-	float *m_pLeftInputBuffer;
-	float *m_pRightInputBuffer;
-
-	// read index for delay lines (input x buffers)
-	int m_nReadIndexDL;
-
-	// read index for impulse response buffers
-	int m_nReadIndexH;
-
-	// write index for input x buffer
-	int m_nWriteIndex;
+	alignas(16) float m_response[C_FACTOR4_IR_LENGTH] = {};
+	// The newest sample comes first. Everything is there twice, so that a line can always be read in one go
+	alignas(16) float m_lineLeft[2 * C_FACTOR4_IR_LENGTH] = {};
+	alignas(16) float m_lineRight[2 * C_FACTOR4_IR_LENGTH] = {};
+	int m_newest = 0;
 
 	//for halfband
 	void factor2DecimatorLoadCoefficients();

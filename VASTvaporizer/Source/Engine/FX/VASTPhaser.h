@@ -5,6 +5,7 @@ VAST Dynamics Audio Software (TM)
 #pragma once
 #include "../VASTSettings.h"
 #include "VASTEffect.h"
+#include "../Filter/VASTIIRFilter.h"
 #include "../Oscillator/VASTWaveTableOscillator.h"  
 
 class CVASTPhaser : public CVASTEffect
@@ -38,7 +39,7 @@ public:
 
 	//==============================================================================
 
-	class Filter : public IIRFilter
+	class Filter : public CVASTIIRFilter
 	{
 	public:
 		void updateCoefficients(const double discreteFrequency) noexcept
@@ -48,14 +49,12 @@ public:
 			double wc = jmin(discreteFrequency, M_PI * 0.99);
 			double tan_half_wc = tan(wc / 2.0);
 
-			coefficients = IIRCoefficients(/* b0 */ tan_half_wc - 1.0,
+			setCoefficients(IIRCoefficients(/* b0 */ tan_half_wc - 1.0,
 				/* b1 */ tan_half_wc + 1.0,
 				/* b2 */ 0.0,
 				/* a0 */ tan_half_wc + 1.0,
 				/* a1 */ tan_half_wc - 1.0,
-				/* a2 */ 0.0);
-
-			setCoefficients(coefficients);
+				/* a2 */ 0.0));
 		}
 	};
 

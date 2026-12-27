@@ -68,27 +68,18 @@ void CVASTEffect::createAndAddParameter(std::atomic<float>** parameterVar, Audio
     
 	*parameterVar = par;
 	if (addListener)
-		stateTree.addParameterListener(newId, this);
+		stateTree.addParameterListener(newId, my_processor->m_parameterRelays.add(new VASTParameterRelay(*my_processor, *this, newId)));
 
 	if (isOnOffParameter)
 		setOnOffParameter(newId);
 }
 
 void CVASTEffect::useOversampling(int sampleRate, bool oversample) {
-	if (m_bOversampling)
-		m_iSampleRate = sampleRate * C_OVERSAMPLING_RATIO;
-	else
-		m_iSampleRate = sampleRate;
-
-	if (oversample != m_bOversampling) {
-		m_bOversampling = oversample;
-		if (m_bOversampling) {
-			prepareToPlay(m_iSampleRate, m_iExpectedSamplesPerBlock);
-		}
-		else {
-			prepareToPlay(m_iSampleRate, m_iExpectedSamplesPerBlock);
-		}
-	}
+	const bool changed = (oversample != m_bOversampling);
+	m_bOversampling = oversample;
+	m_iSampleRate = oversample ? sampleRate * C_OVERSAMPLING_RATIO : sampleRate;
+	if (changed)
+		prepareToPlay(m_iSampleRate, m_iExpectedSamplesPerBlock);
 }
 
 bool CVASTEffect::isOff() {

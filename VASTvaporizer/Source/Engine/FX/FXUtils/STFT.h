@@ -106,24 +106,24 @@ private:
 
     void updateFftSize (const int newFftSize)
     {
-        fftSize = newFftSize;
-        fft = std::unique_ptr<dsp::FFT>(new dsp::FFT(static_cast<int>(log2(fftSize))));
+        if (newFftSize != fftSize || fft == nullptr) {
+            fftSize = newFftSize;
+            fft = std::unique_ptr<dsp::FFT>(new dsp::FFT(static_cast<int>(log2(fftSize))));
+            fftWindow.realloc (fftSize);
+            timeDomainBuffer.realloc (fftSize);
+            frequencyDomainBuffer.realloc (fftSize);
+        }
 
         inputBufferLength = fftSize;
-        inputBuffer.clear();
         inputBuffer.setSize (numChannels, inputBufferLength);
+        inputBuffer.clear();
 
         outputBufferLength = fftSize;
-        outputBuffer.clear();
         outputBuffer.setSize (numChannels, outputBufferLength);
+        outputBuffer.clear();
 
-        fftWindow.realloc (fftSize);
         fftWindow.clear (fftSize);
-
-        timeDomainBuffer.realloc (fftSize);
         timeDomainBuffer.clear (fftSize);
-
-        frequencyDomainBuffer.realloc (fftSize);
         frequencyDomainBuffer.clear (fftSize);
 
         inputBufferWritePosition = 0;

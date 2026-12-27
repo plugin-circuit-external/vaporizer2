@@ -18,7 +18,10 @@
 */
 
 //[Headers] You can add your own extra header files here...
+#include "VASTUtils/VASTIcons.h"
 #include "../Engine/VASTEngineHeader.h"
+#include "../Engine/Utils/VASTSynthfunctions.h"
+#if ! VAST_HEADLESS
 #include "VASTAudioProcessor.h"
 #include "VASTAudioProcessorEditor.h"
 #include "../Engine/VASTSampler.h"
@@ -34,11 +37,13 @@
 #include <thread>
 #include <fstream>
 #include <iostream>
+#endif
 //[/Headers]
 
 #include "VASTWaveTableEditorComponent.h"
 
 
+#if ! VAST_HEADLESS
 //[MiscUserDefs] You can add your own user definitions and misc code here...
 //[/MiscUserDefs]
 
@@ -232,7 +237,7 @@ void VASTWaveTableEditorComponent::sliderValueChanged(Slider* sliderThatWasMoved
 				if (sliderThatWasLastMoved != sliderThatWasMoved) copySelectionToLocalBuffer();
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Phase, c_waveTableEditorView->getHeader()->c_Phase->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Phase, c_waveTableEditorView->getHeader()->c_Phase->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
@@ -242,7 +247,7 @@ void VASTWaveTableEditorComponent::sliderValueChanged(Slider* sliderThatWasMoved
 					copySelectionToLocalBuffer();
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Freq, c_waveTableEditorView->getHeader()->c_Freq->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Freq, c_waveTableEditorView->getHeader()->c_Freq->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
@@ -251,7 +256,7 @@ void VASTWaveTableEditorComponent::sliderValueChanged(Slider* sliderThatWasMoved
 				if (sliderThatWasLastMoved != sliderThatWasMoved) copySelectionToLocalBuffer();
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Offset, c_waveTableEditorView->getHeader()->c_Offset->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Offset, c_waveTableEditorView->getHeader()->c_Offset->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 
@@ -262,7 +267,7 @@ void VASTWaveTableEditorComponent::sliderValueChanged(Slider* sliderThatWasMoved
 					copySelectionToLocalBuffer();
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::BitDepth, c_waveTableEditorView->getHeader()->c_bitDepth->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::BitDepth, c_waveTableEditorView->getHeader()->c_bitDepth->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
@@ -271,7 +276,7 @@ void VASTWaveTableEditorComponent::sliderValueChanged(Slider* sliderThatWasMoved
 				if (sliderThatWasLastMoved != sliderThatWasMoved) copySelectionToLocalBuffer();
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Smooth, c_waveTableEditorView->getHeader()->c_Smooth->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Smooth, c_waveTableEditorView->getHeader()->c_Smooth->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
@@ -280,7 +285,7 @@ void VASTWaveTableEditorComponent::sliderValueChanged(Slider* sliderThatWasMoved
 				if (sliderThatWasLastMoved != sliderThatWasMoved) copySelectionToLocalBuffer();
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Clean, c_waveTableEditorView->getHeader()->c_Clean->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Clean, c_waveTableEditorView->getHeader()->c_Clean->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
@@ -296,7 +301,7 @@ void VASTWaveTableEditorComponent::sliderValueChanged(Slider* sliderThatWasMoved
 				if (sliderThatWasLastMoved != sliderThatWasMoved) copySelectionToLocalBuffer();
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::FreqMod, c_waveTableEditorView->getHeader()->c_FreqMod->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::FreqMod, c_waveTableEditorView->getHeader()->c_FreqMod->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
@@ -312,7 +317,7 @@ void VASTWaveTableEditorComponent::sliderValueChanged(Slider* sliderThatWasMoved
 					copySelectionToLocalBuffer();
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Bend, c_waveTableEditorView->getHeader()->c_Bend->getValue() * 0.999f, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Bend, c_waveTableEditorView->getHeader()->c_Bend->getValue() * 0.999f, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 
@@ -323,7 +328,7 @@ void VASTWaveTableEditorComponent::sliderValueChanged(Slider* sliderThatWasMoved
 					copySelectionToLocalBuffer();
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Bloat, c_waveTableEditorView->getHeader()->c_Bloat->getValue() * 0.999f, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Bloat, c_waveTableEditorView->getHeader()->c_Bloat->getValue() * 0.999f, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 
@@ -333,7 +338,7 @@ void VASTWaveTableEditorComponent::sliderValueChanged(Slider* sliderThatWasMoved
 				if (sliderThatWasLastMoved != sliderThatWasMoved) copySelectionToLocalBuffer();
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Level, c_waveTableEditorView->getHeader()->c_Level->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Level, c_waveTableEditorView->getHeader()->c_Level->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
@@ -343,7 +348,7 @@ void VASTWaveTableEditorComponent::sliderValueChanged(Slider* sliderThatWasMoved
 					copySelectionToLocalBuffer();
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Connect, c_waveTableEditorView->getHeader()->c_Connect->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Connect, c_waveTableEditorView->getHeader()->c_Connect->getValue(), /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
@@ -401,9 +406,7 @@ void VASTWaveTableEditorComponent::randomizeSample() {
 
 void VASTWaveTableEditorComponent::randomizeBankWavetable(int bank, bool analog, bool digital) {
 	setOscBank(bank);
-	if (!myProcessor->m_pVASTXperience.audioProcessLock()) {
-		myProcessor->setErrorState(myProcessor->vastErrorState::errorState18_prepareToPlayFailed);
-	}
+	const VASTEngineLoadScope scope(*myProcessor);
 
 	struct timeval tp;
 	myProcessor->m_pVASTXperience.m_Set._gettimeofday(&tp);
@@ -465,10 +468,6 @@ void VASTWaveTableEditorComponent::randomizeBankWavetable(int bank, bool analog,
 	}
 
 	normalizePositions(0, getBankWavetable()->getNumPositions()-1, getBankWavetable().get(), getBankWavetable(), false, myProcessor->getWTmode());
-
-	if (!myProcessor->m_pVASTXperience.audioProcessUnlock()) {
-		myProcessor->setErrorState(myProcessor->vastErrorState::errorState18_prepareToPlayFailed);
-	}
 }
 
 void VASTWaveTableEditorComponent::setOscBank(int bank) {
@@ -539,7 +538,10 @@ void VASTWaveTableEditorComponent::buttonClicked(Button* buttonThatWasClicked)
 				myChooser->launchAsync(FileBrowserComponent::saveMode | FileBrowserComponent::canSelectFiles | FileBrowserComponent::warnAboutOverwriting,
 					[this, wt](const FileChooser& fileChooser) {
 					File wtFile(fileChooser.getResult());
-					saveWTFileThreaded(wtFile, wt.get());
+					if (wtFile != File()) {
+						saveWTFileThreaded(wtFile, wt.get());
+						wtFile.copyFileTo(File(myProcessor->m_UserWavetableRootFolder).getChildFile(wtFile.getFileName())); //also for the menu, wtFile goes to the browser's downloads
+					}
 					mFileChoserIsOpen = false;
 				});
 			}
@@ -560,7 +562,8 @@ void VASTWaveTableEditorComponent::buttonClicked(Button* buttonThatWasClicked)
 					[this, initialFile](const FileChooser& fileChooser) {
 					File wtFile(fileChooser.getResult());
 
-					loadWTFileThreaded(wtFile.getFullPathName());
+					if (wtFile.existsAsFile())
+						loadWTFileThreaded(wtFile.getFullPathName());
 					mFileChoserIsOpen = false;
 				});
 			}
@@ -685,7 +688,7 @@ void VASTWaveTableEditorComponent::buttonClicked(Button* buttonThatWasClicked)
 			}
 			else if (buttonThatWasClicked == c_waveTableEditorView->getHeader()->c_iconNormalize.get()) {
 				//sSelection* sel = c_editorOscilloscope->getSelection();
-				std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Normalize, 0.f, /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+				VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Normalize, 0.f, /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 				edit_thread.detach();
 			}
 			//========================================================================================================
@@ -694,98 +697,98 @@ void VASTWaveTableEditorComponent::buttonClicked(Button* buttonThatWasClicked)
 			else if (buttonThatWasClicked == c_waveTableEditorView->getHeader()->c_iconSine.get()) {
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Sine, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Sine, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
 			else if (buttonThatWasClicked == c_waveTableEditorView->getHeader()->c_iconHalfSine.get()) {
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::HalfSine, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::HalfSine, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
 			else if (buttonThatWasClicked == c_waveTableEditorView->getHeader()->c_iconTriangle.get()) {
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Triangle, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Triangle, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
 			else if (buttonThatWasClicked == c_waveTableEditorView->getHeader()->c_iconZeros.get()) {
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Zeros, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Zeros, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
 			else if (buttonThatWasClicked == c_waveTableEditorView->getHeader()->c_iconSaw.get()) {
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Sawtooth, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Sawtooth, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
 			else if (buttonThatWasClicked == c_waveTableEditorView->getHeader()->c_iconSquare.get()) {
 					sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Square, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Square, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
 			else if (buttonThatWasClicked == c_waveTableEditorView->getHeader()->c_iconRamp.get()) {
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Ramp, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Ramp, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
 			else if (buttonThatWasClicked == c_waveTableEditorView->getHeader()->c_iconRandom.get()) {
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Random, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Random, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
 			else if (buttonThatWasClicked == c_waveTableEditorView->getHeader()->c_iconSinc.get()) {
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Sinc, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Sinc, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
 			else if (buttonThatWasClicked == c_waveTableEditorView->getHeader()->c_iconSampleHold.get()) {
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::SampleHold, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::SampleHold, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
 			else if (buttonThatWasClicked == c_waveTableEditorView->getHeader()->c_iconReverse.get()) {
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Reverse, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Reverse, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
 			else if (buttonThatWasClicked == c_waveTableEditorView->getHeader()->c_iconInvert.get()) {
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Invert, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Invert, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
 			else if (buttonThatWasClicked == c_waveTableEditorView->getHeader()->c_iconArcConnect.get()) {
 				sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::ArcConnect, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::ArcConnect, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
 			else if (buttonThatWasClicked == c_waveTableEditorView->getHeader()->c_iconRampConnect.get()) {
 					sSelection* sel = c_waveTableEditorView->getEditorOscilloscope()->getSelection();
 				if (sel->iWTSelectionStart != sel->iWTSelectionEnd) {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::RampConnect, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::RampConnect, 0, /*msbeg, msend,*/ sel->iWTSelectionStart, sel->iWTSelectionEnd, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 				}
 			}
@@ -807,7 +810,7 @@ void VASTWaveTableEditorComponent::buttonClicked(Button* buttonThatWasClicked)
 				int lSelected = c_waveTableEditorView->getHeader()->c_applyOptions->getSelectedItemIndex();
 				switch (lSelected) {
 				case ApplyOption::ApplyInterpolation: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Interpolate, c_waveTableEditorView->getHeader()->c_applyMax->getValue(), /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true); //modmax not used yet
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Interpolate, c_waveTableEditorView->getHeader()->c_applyMax->getValue(), /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true); //modmax not used yet
 					edit_thread.detach();
 					break;
 				}
@@ -817,7 +820,7 @@ void VASTWaveTableEditorComponent::buttonClicked(Button* buttonThatWasClicked)
 						AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon, TRANS("Nothing copied"), TRANS("The wavetable copy buffer is empty. Use copy function before."), TRANS("Continue"), this);
 					}
 					else {
-						std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::AmplModCopy, 0.f, /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true); //mod max not usable here
+						VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::AmplModCopy, 0.f, /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true); //mod max not usable here
 						edit_thread.detach();
 					}
 					break;
@@ -828,7 +831,7 @@ void VASTWaveTableEditorComponent::buttonClicked(Button* buttonThatWasClicked)
 						AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon, TRANS("Nothing copied"), TRANS("The wavetable copy buffer is empty. Use copy function before."), TRANS("Continue"), this);
 					}
 					else {
-						std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::MixInCopy, c_waveTableEditorView->getHeader()->c_applyMax->getValue(), /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true); //modmax not used yet
+						VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::MixInCopy, c_waveTableEditorView->getHeader()->c_applyMax->getValue(), /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true); //modmax not used yet
 						edit_thread.detach();
 					}
 					break;
@@ -839,30 +842,30 @@ void VASTWaveTableEditorComponent::buttonClicked(Button* buttonThatWasClicked)
 						AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon, TRANS("Nothing copied"), TRANS("The wavetable copy buffer is empty. Use copy function before."), TRANS("Continue"), this);
 					}
 					else {
-						std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Convolution, 0.f, /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true); //mod max not usable here
+						VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Convolution, 0.f, /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true); //mod max not usable here
 						edit_thread.detach();
 					}
 					break;
 				}
 				case ApplyOption::ApplyTimeToFrequency: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::TimeToFrequency, 0.f, /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::TimeToFrequency, 0.f, /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case ApplyOption::ApplyFrequencyToTime: {
-						std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::FrequencyToTime, 0.f, /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+						VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::FrequencyToTime, 0.f, /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case ApplyOption::ApplyNormalize: {
 					//sSelection* sel = c_editorOscilloscope->getSelection();
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Normalize, 0.f, /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::Normalize, 0.f, /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case ApplyOption::ApplyNormalizePerCycle: {
 					//sSelection* sel = c_editorOscilloscope->getSelection();
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::NormalizePerCycle , 0.f, /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::NormalizePerCycle , 0.f, /*msbeg, msend,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
@@ -875,57 +878,57 @@ void VASTWaveTableEditorComponent::buttonClicked(Button* buttonThatWasClicked)
 				int lSelected = c_waveTableEditorView->getHeader()->c_generationOptions->getSelectedItemIndex();
 				switch (lSelected) {
 				case GenerateOption::GenerateHardSync: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::HardSyncGenerate, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::HardSyncGenerate, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case GenerateOption::GeneratePulseWaveModualtion: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::PWMGenerate, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::PWMGenerate, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case GenerateOption::GenerateFrequencyModulation: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::FMGenerate, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::FMGenerate, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case GenerateOption::GenerateBloatTable: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::BloatGenerate, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::BloatGenerate, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case GenerateOption::GenerateBendTable: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::BendGenerate, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::BendGenerate, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case GenerateOption::GenerateFormantsMale: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::FormantsMaleGenerate, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::FormantsMaleGenerate, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case GenerateOption::GenerateFormantsFemale: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::FormantsFemaleGenerate, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::FormantsFemaleGenerate, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case GenerateOption::GenerateHarmonicMorph: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::HarmonicMorph, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::HarmonicMorph, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case GenerateOption::GenerateHarmonicReduce: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::HarmonicReduce, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::HarmonicReduce, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case GenerateOption::GenerateHighpassFilter: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::HighpassFilter, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::HighpassFilter, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case GenerateOption::GenerateLowpassFilter: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::LowpassFilter, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::LowpassFilter, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
@@ -937,22 +940,22 @@ void VASTWaveTableEditorComponent::buttonClicked(Button* buttonThatWasClicked)
 						wtselbeg = 0;
 						wtselend = C_WAVE_TABLE_SIZE;
 					}
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::LowpassSoft, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ wtselbeg, wtselend, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::LowpassSoft, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ wtselbeg, wtselend, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case GenerateOption::GenerateBandpassFilter: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::BandpassFilter, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::BandpassFilter, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case GenerateOption::GeneratePulseFilter: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::PulseFilter, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::PulseFilter, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
 				case GenerateOption::GenerateCombFilter: {
-					std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::CombFilter, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
+					VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::CombFilter, c_waveTableEditorView->getHeader()->c_genMax->getValue(), /*getWtPos(), 0,*/ 0, 0, this, 0.f, 0.f, nullptr, true);
 					edit_thread.detach();
 					break;
 				}
@@ -985,6 +988,7 @@ void VASTWaveTableEditorComponent::buttonClicked(Button* buttonThatWasClicked)
 						VASTSynthesiserSound* lSynthSound = (VASTSynthesiserSound*)(myProcessor->m_pVASTXperience.m_Poly.getSynthesizer()->getSound(0));
 						lSynthSound->addSamplerSoundChanged(lVASTSamplerSound);
 						m_samplerviewport->selectAll();
+						requestUIUpdate(); //shows the name
 					}
 					mFileChoserIsOpen = false;
 				});
@@ -2515,8 +2519,8 @@ void VASTWaveTableEditorComponent::textEditorTextChanged(TextEditor& textEditorT
 
 void VASTWaveTableEditorComponent::loadWTFileThreaded(juce::File file) {
 	newWTToUpdate = nullptr;
-	std::thread load_thread(&VASTWaveTableEditorComponent::loadWTFileThread, file, this);
 	newWTToUpdate_failed = false;
+	VASTDoNow load_thread(&VASTWaveTableEditorComponent::loadWTFileThread, file, this);
 	load_thread.detach();
 	startTimer(1, 200);
 }
@@ -2524,7 +2528,7 @@ void VASTWaveTableEditorComponent::loadWTFileThreaded(juce::File file) {
 void VASTWaveTableEditorComponent::saveWTFileThreaded(juce::File file, CVASTWaveTable* wavetable) {
 	StringPairArray sarray;
 	file.deleteFile(); //for overwrite
-	std::thread save_thread(&VASTWaveTableEditorComponent::saveWTFileThread, file, wavetable, sarray, this);
+	VASTDoNow save_thread(&VASTWaveTableEditorComponent::saveWTFileThread, file, wavetable, sarray, this);
 	save_thread.detach();
 }
 
@@ -2985,6 +2989,8 @@ void VASTWaveTableEditorComponent::reverseOrderSelectedPositions() {
 	myProcessor->m_pVASTXperience.m_Poly.m_OscBank[m_bank].removeSoftFadeEditor();
 }
 
+#endif
+
 void VASTWaveTableEditorComponent::calcBloat(const std::vector<myFloat> &inSamples, std::vector<myFloat> &outSamples, int startSample, int endSample, float bloatValue) {
 	if (approximatelyEqual(bloatValue, 0.f))
 		return;
@@ -3239,6 +3245,7 @@ void VASTWaveTableEditorComponent::calcSincify(const std::vector<myFloat> &inSam
 	}
 }
 
+#if ! VAST_HEADLESS
 void VASTWaveTableEditorComponent::stretchToZeroCrossings(std::vector<myFloat> &inSamples, int wtselstart, int wtselend, bool snapFirstOnly) {
 
 	std::vector<myFloat> outSamples = std::vector<myFloat>(C_WAVE_TABLE_SIZE);
@@ -3822,7 +3829,12 @@ VASTSamplerSound* VASTWaveTableEditorComponent::loadWavFile(String filename) {
 	if (reader != nullptr && reader->lengthInSamples > 0 && reader->numChannels > 0)
 	{
 		auto duration = reader->lengthInSamples / reader->sampleRate;
-		if (duration < 600) { //max seconds
+#if VAST_WCLAP
+		const bool fits = reader->lengthInSamples <= (1 << 22) / jmin(2, (int)reader->numChannels); //it is part of the session, about 33 MB there
+#else
+		const bool fits = true;
+#endif
+		if (duration < 600 && fits) { //max seconds
 			StringArray metadataValues = reader->metadataValues.getAllValues();
 			StringArray metadataKeys = reader->metadataValues.getAllKeys();
 			VDBG(metadataKeys.joinIntoString(";"));
@@ -3895,7 +3907,11 @@ VASTSamplerSound* VASTWaveTableEditorComponent::loadWavFile(String filename) {
 			return lVASTSamplerSound;
 		}
 		else {
+#if VAST_WCLAP
+			AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon, TRANS("Failed"), TRANS("The audio file is too long. 4 million samples in mono or 2 million in stereo are the maximum, 95 or 47 seconds at 44.1 kHz."), TRANS("Continue"), this);
+#else
 			AlertWindow::showMessageBoxAsync(MessageBoxIconType::InfoIcon, TRANS("Failed"), TRANS("The audio file is too long. 600 seconds is the maximum."), TRANS("Continue"), this);
+#endif
 		}
 	}
 
@@ -4138,434 +4154,21 @@ END_JUCER_METADATA
 //==============================================================================
 // Binary resources - be careful not to edit any of these sections!
 
-// JUCER_RESOURCE: add_svg, 1396, "../../Resources/Icons/add.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_add_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,56,
-34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,49,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,49,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,
-47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,
-45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,
-105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,112,108,117,115,32,91,35,49,52,53,53,93,60,47,116,105,116,108,101,62,10,32,32,32,32,60,100,101,
-115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,32,32,60,103,32,105,100,
-61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,110,101,34,32,102,105,108,
-108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,105,101,119,34,32,116,114,
-97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,50,53,57,46,48,48,48,48,48,48,44,32,45,52,56,48,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,35,70,70,70,70,70,70,34,62,
-10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,48,48,48,48,48,48,44,32,49,
-54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,50,49,52,46,53,53,44,51,50,54,32,76,50,49,50,46,52,53,44,51,50,54,32,76,50,49,50,
-46,52,53,44,51,50,57,32,76,50,48,57,46,51,44,51,50,57,32,76,50,48,57,46,51,44,51,51,49,32,76,50,49,50,46,52,53,44,51,51,49,32,76,50,49,50,46,52,53,44,51,51,52,32,76,50,49,52,46,53,53,44,51,51,52,32,76,
-50,49,52,46,53,53,44,51,51,49,32,76,50,49,55,46,55,44,51,51,49,32,76,50,49,55,46,55,44,51,50,57,32,76,50,49,52,46,53,53,44,51,50,57,32,76,50,49,52,46,53,53,44,51,50,54,32,90,32,77,50,50,49,46,57,44,51,
-51,52,32,76,50,50,52,44,51,51,52,32,76,50,50,52,44,51,50,54,32,76,50,50,49,46,57,44,51,50,54,32,76,50,50,49,46,57,44,51,51,52,32,90,32,77,50,50,49,46,57,44,51,51,56,32,76,50,49,57,46,56,44,51,51,56,32,
-76,50,49,57,46,56,44,51,52,48,32,76,50,50,52,44,51,52,48,32,76,50,50,52,44,51,51,54,32,76,50,50,49,46,57,44,51,51,54,32,76,50,50,49,46,57,44,51,51,56,32,90,32,77,50,49,57,46,56,44,51,50,48,32,76,50,49,
-57,46,56,44,51,50,50,32,76,50,50,49,46,57,44,51,50,50,32,76,50,50,49,46,57,44,51,50,52,32,76,50,50,52,44,51,50,52,32,76,50,50,52,44,51,50,48,32,76,50,49,57,46,56,44,51,50,48,32,90,32,77,50,48,51,44,51,
-51,52,32,76,50,48,53,46,49,44,51,51,52,32,76,50,48,53,46,49,44,51,50,54,32,76,50,48,51,44,51,50,54,32,76,50,48,51,44,51,51,52,32,90,32,77,50,48,53,46,49,44,51,51,54,32,76,50,48,51,44,51,51,54,32,76,50,
-48,51,44,51,52,48,32,76,50,48,55,46,50,44,51,52,48,32,76,50,48,55,46,50,44,51,51,56,32,76,50,48,53,46,49,44,51,51,56,32,76,50,48,53,46,49,44,51,51,54,32,90,32,77,50,48,51,44,51,50,48,32,76,50,48,51,44,
-51,50,52,32,76,50,48,53,46,49,44,51,50,52,32,76,50,48,53,46,49,44,51,50,50,32,76,50,48,55,46,50,44,51,50,50,32,76,50,48,55,46,50,44,51,50,48,32,76,50,48,51,44,51,50,48,32,90,32,77,50,48,57,46,51,44,51,
-52,48,32,76,50,49,55,46,55,44,51,52,48,32,76,50,49,55,46,55,44,51,51,56,32,76,50,48,57,46,51,44,51,51,56,32,76,50,48,57,46,51,44,51,52,48,32,90,32,77,50,48,57,46,51,44,51,50,50,32,76,50,49,55,46,55,44,
-51,50,50,32,76,50,49,55,46,55,44,51,50,48,32,76,50,48,57,46,51,44,51,50,48,32,76,50,48,57,46,51,44,51,50,50,32,90,34,32,105,100,61,34,112,108,117,115,45,91,35,49,52,53,53,93,34,62,60,47,112,97,116,104,
-62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::add_svg = (const char*) resource_VASTWaveTableEditorComponent_add_svg;
-const int VASTWaveTableEditorComponent::add_svgSize = 1396;
-
-// JUCER_RESOURCE: copy_svg, 1135, "../../Resources/Icons/copy.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_copy_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,56,
-34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,48,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,
-47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,
-45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,
-105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,111,98,106,101,99,116,95,112,108,97,99,101,109,101,110,116,32,91,35,54,54,93,60,47,116,105,116,
-108,101,62,10,32,32,32,32,60,100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,
-62,10,32,32,32,32,60,103,32,105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,
-34,110,111,110,101,34,32,102,105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,
-114,101,118,105,101,119,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,52,48,46,48,48,48,48,48,48,44,32,45,55,57,49,57,46,48,48,48,48,48,48,41,34,32,102,105,
-108,108,61,34,35,70,70,70,70,70,70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,
-101,40,53,54,46,48,48,48,48,48,48,44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,57,51,44,55,55,55,57,32,76,57,53,44,
-55,55,55,57,32,76,57,53,44,55,55,53,57,32,76,57,51,44,55,55,53,57,32,76,57,51,44,55,55,55,57,32,90,32,77,56,54,44,55,55,55,53,32,76,56,57,44,55,55,55,53,32,76,56,57,44,55,55,54,51,32,76,56,54,44,55,55,
-54,51,32,76,56,54,44,55,55,55,53,32,90,32,77,56,54,44,55,55,54,49,32,76,56,52,44,55,55,54,49,32,76,56,52,44,55,55,54,51,32,76,56,52,44,55,55,55,53,32,76,56,52,44,55,55,55,55,32,76,56,54,44,55,55,55,55,
-32,76,56,57,44,55,55,55,55,32,76,57,49,44,55,55,55,55,32,76,57,49,44,55,55,55,53,32,76,57,49,44,55,55,54,51,32,76,57,49,44,55,55,54,49,32,76,56,57,44,55,55,54,49,32,76,56,54,44,55,55,54,49,32,90,32,77,
-57,57,44,55,55,55,53,32,76,49,48,50,44,55,55,55,53,32,76,49,48,50,44,55,55,54,51,32,76,57,57,44,55,55,54,51,32,76,57,57,44,55,55,55,53,32,90,32,77,49,48,50,44,55,55,54,49,32,76,57,57,44,55,55,54,49,32,
-76,57,55,44,55,55,54,49,32,76,57,55,44,55,55,54,51,32,76,57,55,44,55,55,55,53,32,76,57,55,44,55,55,55,55,32,76,57,57,44,55,55,55,55,32,76,49,48,50,44,55,55,55,55,32,76,49,48,52,44,55,55,55,55,32,76,49,
-48,52,44,55,55,55,53,32,76,49,48,52,44,55,55,54,51,32,76,49,48,52,44,55,55,54,49,32,76,49,48,50,44,55,55,54,49,32,90,34,32,105,100,61,34,111,98,106,101,99,116,95,112,108,97,99,101,109,101,110,116,45,91,
-35,54,54,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::copy_svg = (const char*) resource_VASTWaveTableEditorComponent_copy_svg;
-const int VASTWaveTableEditorComponent::copy_svgSize = 1135;
-
-// JUCER_RESOURCE: cut_svg, 1095, "../../Resources/Icons/cut.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_cut_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,56,
-34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,48,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,
-47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,
-45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,
-105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,99,117,116,35,52,32,91,35,56,50,49,93,60,47,116,105,116,108,101,62,10,32,32,32,32,60,100,101,115,
-99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,32,32,60,103,32,105,100,61,
-34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,110,101,34,32,102,105,108,108,
-45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,105,101,119,34,32,116,114,97,
-110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,52,50,48,46,48,48,48,48,48,48,44,32,45,52,53,49,57,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,35,70,70,70,70,70,70,34,62,
-10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,48,48,48,48,48,48,44,32,49,
-54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,51,55,56,44,52,51,55,57,32,76,51,56,48,44,52,51,55,57,32,76,51,56,48,44,52,51,55,
-54,32,76,51,55,56,44,52,51,55,54,32,76,51,55,56,44,52,51,55,57,32,90,32,77,51,56,48,44,52,51,55,51,32,76,51,55,56,44,52,51,55,51,32,76,51,55,48,44,52,51,55,51,32,76,51,55,48,44,52,51,54,54,32,76,51,54,
-56,44,52,51,54,54,32,76,51,54,56,44,52,51,55,51,32,76,51,54,56,44,52,51,55,53,32,76,51,55,48,44,52,51,55,53,32,76,51,55,56,44,52,51,55,53,32,76,51,56,48,44,52,51,55,53,32,76,51,56,52,44,52,51,55,53,32,
-76,51,56,52,44,52,51,55,51,32,76,51,56,48,44,52,51,55,51,32,90,32,77,51,55,48,44,52,51,54,53,32,76,51,55,56,44,52,51,54,53,32,76,51,55,56,44,52,51,55,50,32,76,51,56,48,44,52,51,55,50,32,76,51,56,48,44,
-52,51,54,53,32,76,51,56,48,44,52,51,54,51,32,76,51,55,56,44,52,51,54,51,32,76,51,55,48,44,52,51,54,51,32,76,51,54,56,44,52,51,54,51,32,76,51,54,52,44,52,51,54,51,32,76,51,54,52,44,52,51,54,53,32,76,51,
-54,56,44,52,51,54,53,32,76,51,55,48,44,52,51,54,53,32,90,32,77,51,54,56,44,52,51,54,50,32,76,51,55,48,44,52,51,54,50,32,76,51,55,48,44,52,51,53,57,32,76,51,54,56,44,52,51,53,57,32,76,51,54,56,44,52,51,
-54,50,32,90,34,32,105,100,61,34,99,117,116,35,52,45,91,35,56,50,49,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,
-32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::cut_svg = (const char*) resource_VASTWaveTableEditorComponent_cut_svg;
-const int VASTWaveTableEditorComponent::cut_svgSize = 1095;
-
-// JUCER_RESOURCE: delete_svg, 1124, "../../Resources/Icons/delete.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_delete_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,
-56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,49,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,49,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,
-47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,
-45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,
-105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,100,101,108,101,116,101,32,91,35,49,52,56,55,93,60,47,116,105,116,108,101,62,10,32,32,32,32,60,
-100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,32,32,60,103,32,
-105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,110,101,34,32,102,
-105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,105,101,119,34,
-32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,55,57,46,48,48,48,48,48,48,44,32,45,51,54,48,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,35,70,70,70,70,70,
-70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,48,48,48,48,48,48,
-44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,49,51,48,46,51,53,44,50,49,54,32,76,49,51,50,46,52,53,44,50,49,54,32,76,
-49,51,50,46,52,53,44,50,48,56,32,76,49,51,48,46,51,53,44,50,48,56,32,76,49,51,48,46,51,53,44,50,49,54,32,90,32,77,49,51,52,46,53,53,44,50,49,54,32,76,49,51,54,46,54,53,44,50,49,54,32,76,49,51,54,46,54,
-53,44,50,48,56,32,76,49,51,52,46,53,53,44,50,48,56,32,76,49,51,52,46,53,53,44,50,49,54,32,90,32,77,49,50,56,46,50,53,44,50,49,56,32,76,49,51,56,46,55,53,44,50,49,56,32,76,49,51,56,46,55,53,44,50,48,54,
-32,76,49,50,56,46,50,53,44,50,48,54,32,76,49,50,56,46,50,53,44,50,49,56,32,90,32,77,49,51,48,46,51,53,44,50,48,52,32,76,49,51,54,46,54,53,44,50,48,52,32,76,49,51,54,46,54,53,44,50,48,50,32,76,49,51,48,
-46,51,53,44,50,48,50,32,76,49,51,48,46,51,53,44,50,48,52,32,90,32,77,49,51,56,46,55,53,44,50,48,52,32,76,49,51,56,46,55,53,44,50,48,48,32,76,49,50,56,46,50,53,44,50,48,48,32,76,49,50,56,46,50,53,44,50,
-48,52,32,76,49,50,51,44,50,48,52,32,76,49,50,51,44,50,48,54,32,76,49,50,54,46,49,53,44,50,48,54,32,76,49,50,54,46,49,53,44,50,50,48,32,76,49,52,48,46,56,53,44,50,50,48,32,76,49,52,48,46,56,53,44,50,48,
-54,32,76,49,52,52,44,50,48,54,32,76,49,52,52,44,50,48,52,32,76,49,51,56,46,55,53,44,50,48,52,32,90,34,32,105,100,61,34,100,101,108,101,116,101,45,91,35,49,52,56,55,93,34,62,60,47,112,97,116,104,62,10,
-32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::delete_svg = (const char*) resource_VASTWaveTableEditorComponent_delete_svg;
-const int VASTWaveTableEditorComponent::delete_svgSize = 1124;
-
-// JUCER_RESOURCE: duplicate_svg, 1641, "../../Resources/Icons/duplicate.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_duplicate_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,
-45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,48,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,
-119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,
-48,48,47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,
-33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,
-100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,100,117,112,108,105,99,97,116,101,95,114,111,117,110,100,32,91,35,56,51,53,93,60,47,116,105,
-116,108,101,62,10,32,32,32,32,60,100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,
-115,62,10,32,32,32,32,60,103,32,105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,
-61,34,110,111,110,101,34,32,102,105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,
-80,114,101,118,105,101,119,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,50,54,48,46,48,48,48,48,48,48,44,32,45,52,52,55,57,46,48,48,48,48,48,48,41,34,32,102,105,
-108,108,61,34,35,70,70,70,70,70,70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,
-101,40,53,54,46,48,48,48,48,48,48,44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,50,50,49,44,52,51,51,51,32,76,50,50,
-48,44,52,51,51,51,32,76,50,50,48,44,52,51,50,53,32,67,50,50,48,44,52,51,50,51,46,56,57,53,32,50,49,57,46,49,48,53,44,52,51,50,51,32,50,49,56,44,52,51,50,51,32,76,50,49,48,44,52,51,50,51,32,76,50,49,48,
-44,52,51,50,50,32,67,50,49,48,44,52,51,50,49,46,52,52,56,32,50,49,48,46,52,52,56,44,52,51,50,49,32,50,49,49,44,52,51,50,49,32,76,50,50,49,44,52,51,50,49,32,67,50,50,49,46,53,53,50,44,52,51,50,49,32,50,
-50,50,44,52,51,50,49,46,52,52,56,32,50,50,50,44,52,51,50,50,32,76,50,50,50,44,52,51,51,50,32,67,50,50,50,44,52,51,51,50,46,53,53,50,32,50,50,49,46,53,53,50,44,52,51,51,51,32,50,50,49,44,52,51,51,51,32,
-76,50,50,49,44,52,51,51,51,32,90,32,77,50,49,56,44,52,51,51,51,32,76,50,49,49,44,52,51,51,51,32,67,50,49,48,46,52,52,56,44,52,51,51,51,32,50,49,48,44,52,51,51,50,46,53,53,50,32,50,49,48,44,52,51,51,50,
-32,76,50,49,48,44,52,51,50,53,32,76,50,49,55,44,52,51,50,53,32,67,50,49,55,46,53,53,50,44,52,51,50,53,32,50,49,56,44,52,51,50,53,46,52,52,56,32,50,49,56,44,52,51,50,54,32,76,50,49,56,44,52,51,51,51,32,
-90,32,77,50,49,55,44,52,51,51,55,32,76,50,48,55,44,52,51,51,55,32,67,50,48,54,46,52,52,56,44,52,51,51,55,32,50,48,54,44,52,51,51,54,46,53,53,50,32,50,48,54,44,52,51,51,54,32,76,50,48,54,44,52,51,50,54,
-32,67,50,48,54,44,52,51,50,53,46,52,52,56,32,50,48,54,46,52,52,56,44,52,51,50,53,32,50,48,55,44,52,51,50,53,32,76,50,48,56,44,52,51,50,53,32,76,50,48,56,44,52,51,51,51,32,67,50,48,56,44,52,51,51,52,46,
-49,48,53,32,50,48,56,46,56,57,53,44,52,51,51,53,32,50,49,48,44,52,51,51,53,32,76,50,49,56,44,52,51,51,53,32,76,50,49,56,44,52,51,51,54,32,67,50,49,56,44,52,51,51,54,46,53,53,50,32,50,49,55,46,53,53,50,
-44,52,51,51,55,32,50,49,55,44,52,51,51,55,32,76,50,49,55,44,52,51,51,55,32,90,32,77,50,50,50,44,52,51,49,57,32,76,50,49,48,44,52,51,49,57,32,67,50,48,56,46,56,57,53,44,52,51,49,57,32,50,48,56,44,52,51,
-49,57,46,56,57,53,32,50,48,56,44,52,51,50,49,32,76,50,48,56,44,52,51,50,51,32,76,50,48,54,44,52,51,50,51,32,67,50,48,52,46,56,57,53,44,52,51,50,51,32,50,48,52,44,52,51,50,51,46,56,57,53,32,50,48,52,44,
-52,51,50,53,32,76,50,48,52,44,52,51,51,55,32,67,50,48,52,44,52,51,51,56,46,49,48,53,32,50,48,52,46,56,57,53,44,52,51,51,57,32,50,48,54,44,52,51,51,57,32,76,50,49,56,44,52,51,51,57,32,67,50,49,57,46,49,
-48,53,44,52,51,51,57,32,50,50,48,44,52,51,51,56,46,49,48,53,32,50,50,48,44,52,51,51,55,32,76,50,50,48,44,52,51,51,53,32,76,50,50,50,44,52,51,51,53,32,67,50,50,51,46,49,48,53,44,52,51,51,53,32,50,50,52,
-44,52,51,51,52,46,49,48,53,32,50,50,52,44,52,51,51,51,32,76,50,50,52,44,52,51,50,49,32,67,50,50,52,44,52,51,49,57,46,56,57,53,32,50,50,51,46,49,48,53,44,52,51,49,57,32,50,50,50,44,52,51,49,57,32,76,50,
-50,50,44,52,51,49,57,32,90,34,32,105,100,61,34,100,117,112,108,105,99,97,116,101,95,114,111,117,110,100,45,91,35,56,51,53,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,
-103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::duplicate_svg = (const char*) resource_VASTWaveTableEditorComponent_duplicate_svg;
-const int VASTWaveTableEditorComponent::duplicate_svgSize = 1641;
-
-// JUCER_RESOURCE: minus_svg, 1301, "../../Resources/Icons/minus.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_minus_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,
-56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,49,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,49,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,
-47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,
-45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,
-105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,109,105,110,117,115,32,91,35,49,52,53,54,93,60,47,116,105,116,108,101,62,10,32,32,32,32,60,100,
-101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,32,32,60,103,32,105,
-100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,110,101,34,32,102,105,
-108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,105,101,119,34,32,116,
-114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,50,49,57,46,48,48,48,48,48,48,44,32,45,52,56,48,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,35,70,70,70,70,70,70,34,
-62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,48,48,48,48,48,48,44,32,
-49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,49,54,57,46,51,44,51,51,49,32,76,49,55,55,46,55,44,51,51,49,32,76,49,55,55,46,
-55,44,51,50,57,32,76,49,54,57,46,51,44,51,50,57,32,76,49,54,57,46,51,44,51,51,49,32,90,32,77,49,56,49,46,57,44,51,51,52,32,76,49,56,52,44,51,51,52,32,76,49,56,52,44,51,50,54,32,76,49,56,49,46,57,44,51,
-50,54,32,76,49,56,49,46,57,44,51,51,52,32,90,32,77,49,56,49,46,57,44,51,51,56,32,76,49,55,57,46,56,44,51,51,56,32,76,49,55,57,46,56,44,51,52,48,32,76,49,56,52,44,51,52,48,32,76,49,56,52,44,51,51,54,32,
-76,49,56,49,46,57,44,51,51,54,32,76,49,56,49,46,57,44,51,51,56,32,90,32,77,49,55,57,46,56,44,51,50,48,32,76,49,55,57,46,56,44,51,50,50,32,76,49,56,49,46,57,44,51,50,50,32,76,49,56,49,46,57,44,51,50,52,
-32,76,49,56,52,44,51,50,52,32,76,49,56,52,44,51,50,48,32,76,49,55,57,46,56,44,51,50,48,32,90,32,77,49,54,51,44,51,51,52,32,76,49,54,53,46,49,44,51,51,52,32,76,49,54,53,46,49,44,51,50,54,32,76,49,54,51,
-44,51,50,54,32,76,49,54,51,44,51,51,52,32,90,32,77,49,54,53,46,49,44,51,51,54,32,76,49,54,51,44,51,51,54,32,76,49,54,51,44,51,52,48,32,76,49,54,55,46,50,44,51,52,48,32,76,49,54,55,46,50,44,51,51,56,32,
-76,49,54,53,46,49,44,51,51,56,32,76,49,54,53,46,49,44,51,51,54,32,90,32,77,49,54,51,44,51,50,48,32,76,49,54,51,44,51,50,52,32,76,49,54,53,46,49,44,51,50,52,32,76,49,54,53,46,49,44,51,50,50,32,76,49,54,
-55,46,50,44,51,50,50,32,76,49,54,55,46,50,44,51,50,48,32,76,49,54,51,44,51,50,48,32,90,32,77,49,54,57,46,51,44,51,52,48,32,76,49,55,55,46,55,44,51,52,48,32,76,49,55,55,46,55,44,51,51,56,32,76,49,54,57,
-46,51,44,51,51,56,32,76,49,54,57,46,51,44,51,52,48,32,90,32,77,49,54,57,46,51,44,51,50,50,32,76,49,55,55,46,55,44,51,50,50,32,76,49,55,55,46,55,44,51,50,48,32,76,49,54,57,46,51,44,51,50,48,32,76,49,54,
-57,46,51,44,51,50,50,32,90,34,32,105,100,61,34,109,105,110,117,115,45,91,35,49,52,53,54,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,
-60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::minus_svg = (const char*) resource_VASTWaveTableEditorComponent_minus_svg;
-const int VASTWaveTableEditorComponent::minus_svgSize = 1301;
-
-// JUCER_RESOURCE: normalize_svg, 1091, "../../Resources/Icons/normalize.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_normalize_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,
-45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,48,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,
-119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,
-48,48,47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,
-33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,
-100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,118,111,108,117,109,101,95,108,111,119,32,91,35,57,50,53,93,60,47,116,105,116,108,101,62,10,
-32,32,32,32,60,100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,
-32,32,60,103,32,105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,
-110,101,34,32,102,105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,
-105,101,119,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,50,54,48,46,48,48,48,48,48,48,44,32,45,52,48,55,57,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,
-35,70,70,70,70,70,70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,
-48,48,48,48,48,48,44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,50,50,50,44,51,57,51,51,46,53,32,76,50,50,52,44,51,57,
-51,51,46,53,32,76,50,50,52,44,51,57,50,53,46,53,32,76,50,50,50,44,51,57,50,53,46,53,32,76,50,50,50,44,51,57,51,51,46,53,32,90,32,77,50,48,54,44,51,57,51,49,46,53,32,76,50,48,56,44,51,57,51,49,46,53,32,
-76,50,48,56,44,51,57,50,55,46,53,32,76,50,48,54,44,51,57,50,55,46,53,32,76,50,48,54,44,51,57,51,49,46,53,32,90,32,77,50,49,48,44,51,57,50,54,46,50,51,54,32,67,50,49,50,46,57,50,50,44,51,57,50,52,46,55,
-55,53,32,50,49,53,46,49,54,52,44,51,57,50,51,46,54,53,52,32,50,49,56,44,51,57,50,50,46,50,51,54,32,76,50,49,56,44,51,57,51,53,46,55,54,52,32,67,50,49,53,46,49,54,53,44,51,57,51,52,46,51,52,54,32,50,49,
-50,46,57,50,49,44,51,57,51,51,46,50,50,53,32,50,49,48,44,51,57,51,49,46,55,54,52,32,76,50,49,48,44,51,57,50,54,46,50,51,54,32,90,32,77,50,48,52,44,51,57,50,53,46,53,32,76,50,48,52,44,51,57,51,51,46,53,
-32,76,50,48,55,46,54,54,55,44,51,57,51,51,46,53,32,76,50,50,48,44,51,57,51,57,32,76,50,50,48,44,51,57,49,57,32,76,50,48,55,46,54,54,55,44,51,57,50,53,46,53,32,76,50,48,52,44,51,57,50,53,46,53,32,90,34,
-32,105,100,61,34,118,111,108,117,109,101,95,108,111,119,45,91,35,57,50,53,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,
-32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::normalize_svg = (const char*) resource_VASTWaveTableEditorComponent_normalize_svg;
-const int VASTWaveTableEditorComponent::normalize_svgSize = 1091;
-
-// JUCER_RESOURCE: normalize2_svg, 960, "../../Resources/Icons/normalize2.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_normalize2_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,
-45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,49,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,
-119,66,111,120,61,34,48,32,48,32,50,49,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,
-48,48,47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,
-33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,
-100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,119,105,110,100,111,119,95,101,113,117,97,108,32,91,35,49,52,54,53,93,60,47,116,105,116,108,
-101,62,10,32,32,32,32,60,100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,
-10,32,32,32,32,60,103,32,105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,
-110,111,110,101,34,32,102,105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,
-101,118,105,101,119,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,50,53,57,46,48,48,48,48,48,48,44,32,45,52,52,48,46,48,48,48,48,48,48,41,34,32,102,105,108,108,
-61,34,35,70,70,70,70,70,70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,
-54,46,48,48,48,48,48,48,44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,50,48,55,46,50,44,50,57,51,32,76,50,49,57,46,56,
-44,50,57,51,32,76,50,49,57,46,56,44,50,57,49,32,76,50,48,55,46,50,44,50,57,49,32,76,50,48,55,46,50,44,50,57,51,32,90,32,77,50,48,55,46,50,44,50,56,57,32,76,50,49,57,46,56,44,50,56,57,32,76,50,49,57,46,
-56,44,50,56,55,32,76,50,48,55,46,50,44,50,56,55,32,76,50,48,55,46,50,44,50,56,57,32,90,32,77,50,48,53,46,49,44,50,57,56,32,76,50,50,49,46,57,44,50,57,56,32,76,50,50,49,46,57,44,50,56,50,32,76,50,48,53,
-46,49,44,50,56,50,32,76,50,48,53,46,49,44,50,57,56,32,90,32,77,50,48,51,44,51,48,48,32,76,50,50,52,44,51,48,48,32,76,50,50,52,44,50,56,48,32,76,50,48,51,44,50,56,48,32,76,50,48,51,44,51,48,48,32,90,34,
-32,105,100,61,34,119,105,110,100,111,119,95,101,113,117,97,108,45,91,35,49,52,54,53,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,
-103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::normalize2_svg = (const char*) resource_VASTWaveTableEditorComponent_normalize2_svg;
-const int VASTWaveTableEditorComponent::normalize2_svgSize = 960;
-
-// JUCER_RESOURCE: normalize3_svg, 1964, "../../Resources/Icons/normalize3.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_normalize3_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,
-45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,48,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,
-119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,
-48,48,47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,
-33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,
-100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,97,114,114,111,119,95,105,110,115,105,100,101,32,91,35,50,54,49,93,60,47,116,105,116,108,101,
-62,10,32,32,32,32,60,100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,
-32,32,32,32,60,103,32,105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,
-111,110,101,34,32,102,105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,
-118,105,101,119,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,48,48,46,48,48,48,48,48,48,44,32,45,54,57,57,57,46,48,48,48,48,48,48,41,34,32,102,105,108,108,
-61,34,35,70,70,70,70,70,70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,
-54,46,48,48,48,48,48,48,44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,54,51,44,54,56,53,55,32,76,53,56,44,54,56,53,55,
-32,76,53,56,44,54,56,53,50,46,56,54,51,32,67,53,56,44,54,56,53,50,46,52,49,56,32,53,56,46,53,51,57,44,54,56,53,50,46,49,57,53,32,53,56,46,56,53,52,44,54,56,53,50,46,53,49,32,76,54,48,46,53,51,54,44,54,
-56,53,52,46,49,57,51,32,67,54,48,46,57,50,54,44,54,56,53,52,46,53,56,51,32,54,49,46,53,54,44,54,56,53,52,46,53,56,51,32,54,49,46,57,53,44,54,56,53,52,46,49,57,51,32,67,54,50,46,51,52,49,44,54,56,53,51,
-46,56,48,50,32,54,50,46,51,52,49,44,54,56,53,51,46,49,54,57,32,54,49,46,57,53,44,54,56,53,50,46,55,55,57,32,76,53,56,46,52,49,51,44,54,56,52,57,46,50,52,50,32,67,53,55,46,54,51,51,44,54,56,52,56,46,52,
-54,49,32,53,54,46,51,54,55,44,54,56,52,56,46,52,54,49,32,53,53,46,53,56,55,44,54,56,52,57,46,50,52,50,32,67,53,53,46,48,50,49,44,54,56,52,57,46,56,48,56,32,53,52,46,57,48,49,44,54,56,52,57,46,57,50,55,
-32,53,50,46,48,53,44,54,56,53,50,46,55,55,56,32,67,53,49,46,54,54,44,54,56,53,51,46,49,54,57,32,53,49,46,54,54,44,54,56,53,51,46,56,48,50,32,53,50,46,48,53,49,44,54,56,53,52,46,49,57,51,32,67,53,50,46,
-52,52,49,44,54,56,53,52,46,53,56,51,32,53,51,46,48,55,52,44,54,56,53,52,46,53,56,51,32,53,51,46,52,54,53,44,54,56,53,52,46,49,57,51,32,76,53,53,46,49,52,54,44,54,56,53,50,46,53,49,50,32,67,53,53,46,52,
-54,49,44,54,56,53,50,46,49,57,55,32,53,54,44,54,56,53,50,46,52,50,32,53,54,44,54,56,53,50,46,56,54,53,32,76,53,54,44,54,56,53,55,32,76,52,53,44,54,56,53,55,32,67,52,52,46,52,52,56,44,54,56,53,55,32,52,
-52,44,54,56,53,55,46,52,52,56,32,52,52,44,54,56,53,56,32,67,52,52,44,54,56,53,56,46,53,53,50,32,52,52,46,52,52,56,44,54,56,53,57,32,52,53,44,54,56,53,57,32,76,54,51,44,54,56,53,57,32,67,54,51,46,53,53,
-50,44,54,56,53,57,32,54,52,44,54,56,53,56,46,53,53,50,32,54,52,44,54,56,53,56,32,67,54,52,44,54,56,53,55,46,52,52,56,32,54,51,46,53,53,50,44,54,56,53,55,32,54,51,44,54,56,53,55,32,77,52,53,44,54,56,52,
-49,32,76,53,48,44,54,56,52,49,32,76,53,48,44,54,56,52,53,46,49,51,55,32,67,53,48,44,54,56,52,53,46,53,56,50,32,52,57,46,52,54,49,44,54,56,52,53,46,56,48,53,32,52,57,46,49,52,54,44,54,56,52,53,46,52,57,
-32,76,52,55,46,52,54,52,44,54,56,52,51,46,56,48,55,32,67,52,55,46,48,55,52,44,54,56,52,51,46,52,49,55,32,52,54,46,52,52,44,54,56,52,51,46,52,49,55,32,52,54,46,48,53,44,54,56,52,51,46,56,48,55,32,67,52,
-53,46,54,54,44,54,56,52,52,46,49,57,56,32,52,53,46,54,54,44,54,56,52,52,46,56,51,49,32,52,54,46,48,53,44,54,56,52,53,46,50,50,49,32,76,52,57,46,53,56,55,44,54,56,52,56,46,55,53,56,32,67,53,48,46,51,54,
-56,44,54,56,52,57,46,53,51,57,32,53,49,46,54,51,51,44,54,56,52,57,46,53,51,57,32,53,50,46,52,49,51,44,54,56,52,56,46,55,53,56,32,67,53,50,46,57,56,51,44,54,56,52,56,46,49,56,57,32,53,51,46,48,57,56,44,
-54,56,52,56,46,48,55,52,32,53,53,46,57,53,44,54,56,52,53,46,50,50,50,32,67,53,54,46,51,52,44,54,56,52,52,46,56,51,49,32,53,54,46,51,52,44,54,56,52,52,46,49,57,56,32,53,53,46,57,53,44,54,56,52,51,46,56,
-48,55,32,67,53,53,46,53,53,57,44,54,56,52,51,46,52,49,55,32,53,52,46,57,50,54,44,54,56,52,51,46,52,49,55,32,53,52,46,53,51,53,44,54,56,52,51,46,56,48,55,32,76,53,50,46,56,53,52,44,54,56,52,53,46,52,56,
-56,32,67,53,50,46,53,51,57,44,54,56,52,53,46,56,48,51,32,53,50,44,54,56,52,53,46,53,56,32,53,50,44,54,56,52,53,46,49,51,53,32,76,53,50,44,54,56,52,49,32,76,54,51,44,54,56,52,49,32,67,54,51,46,53,53,50,
-44,54,56,52,49,32,54,52,44,54,56,52,48,46,53,53,50,32,54,52,44,54,56,52,48,32,67,54,52,44,54,56,51,57,46,52,52,56,32,54,51,46,53,53,50,44,54,56,51,57,32,54,51,44,54,56,51,57,32,76,52,53,44,54,56,51,57,
-32,67,52,52,46,52,52,56,44,54,56,51,57,32,52,52,44,54,56,51,57,46,52,52,56,32,52,52,44,54,56,52,48,32,67,52,52,44,54,56,52,48,46,53,53,50,32,52,52,46,52,52,56,44,54,56,52,49,32,52,53,44,54,56,52,49,34,
-32,105,100,61,34,97,114,114,111,119,95,105,110,115,105,100,101,45,91,35,50,54,49,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,
-62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::normalize3_svg = (const char*) resource_VASTWaveTableEditorComponent_normalize3_svg;
-const int VASTWaveTableEditorComponent::normalize3_svgSize = 1964;
-
-// JUCER_RESOURCE: paste_svg, 1977, "../../Resources/Icons/paste.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_paste_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,
-56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,48,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,
-47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,
-45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,
-105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,97,114,114,111,119,95,105,110,95,100,111,119,110,32,91,35,51,52,53,93,60,47,116,105,116,108,101,
-62,10,32,32,32,32,60,100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,
-32,32,32,32,60,103,32,105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,
-111,110,101,34,32,102,105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,
-118,105,101,119,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,51,52,48,46,48,48,48,48,48,48,44,32,45,54,54,51,57,46,48,48,48,48,48,48,41,34,32,102,105,108,108,
-61,34,35,70,70,70,70,70,70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,
-54,46,48,48,48,48,48,48,44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,50,57,56,46,50,55,52,44,54,52,56,53,46,54,55,51,
-32,76,50,57,56,46,50,55,49,44,54,52,56,53,46,54,54,57,32,67,50,57,55,46,56,57,54,44,54,52,56,53,46,50,54,54,32,50,57,55,46,50,54,53,44,54,52,56,53,46,50,52,52,32,50,57,54,46,56,54,51,44,54,52,56,53,46,
-54,50,32,76,50,57,53,46,56,52,50,44,54,52,56,54,46,53,55,55,32,67,50,57,53,46,53,50,50,44,54,52,56,54,46,56,55,54,32,50,57,53,44,54,52,56,54,46,54,52,57,32,50,57,53,44,54,52,56,54,46,50,49,50,32,76,50,
-57,53,44,54,52,56,48,32,67,50,57,53,44,54,52,55,57,46,52,52,55,32,50,57,52,46,53,53,50,44,54,52,55,57,32,50,57,52,44,54,52,55,57,32,67,50,57,51,46,52,52,56,44,54,52,55,57,32,50,57,51,44,54,52,55,57,46,
-52,52,55,32,50,57,51,44,54,52,56,48,32,76,50,57,51,44,54,52,56,54,46,49,57,55,32,67,50,57,51,44,54,52,56,54,46,54,51,55,32,50,57,50,46,52,55,51,44,54,52,56,54,46,56,54,50,32,50,57,50,46,49,53,53,44,54,
-52,56,54,46,53,53,56,32,76,50,57,49,46,49,56,49,44,54,52,56,53,46,54,51,32,67,50,57,48,46,55,56,50,44,54,52,56,53,46,50,52,56,32,50,57,48,46,49,52,56,44,54,52,56,53,46,50,54,54,32,50,56,57,46,55,55,49,
-44,54,52,56,53,46,54,54,57,32,67,50,56,57,46,51,57,55,44,54,52,56,54,46,48,54,56,32,50,56,57,46,52,49,54,44,54,52,56,54,46,54,57,53,32,50,56,57,46,56,49,52,44,54,52,56,55,46,48,55,49,32,76,50,57,50,46,
-54,54,50,44,54,52,56,57,46,55,53,57,32,67,50,57,51,46,52,51,54,44,54,52,57,48,46,52,57,32,50,57,52,46,54,52,54,44,54,52,57,48,46,52,56,55,32,50,57,53,46,52,49,53,44,54,52,56,57,46,55,53,51,32,76,50,57,
-56,46,50,51,49,44,54,52,56,55,46,48,54,55,32,67,50,57,56,46,54,50,52,44,54,52,56,54,46,54,57,50,32,50,57,56,46,54,52,51,44,54,52,56,54,46,48,55,49,32,50,57,56,46,50,55,52,44,54,52,56,53,46,54,55,51,32,
-76,50,57,56,46,50,55,52,44,54,52,56,53,46,54,55,51,32,90,32,77,51,48,52,44,54,52,57,55,46,50,50,50,32,67,51,48,52,44,54,52,57,56,46,50,32,51,48,51,46,51,50,44,54,52,57,57,32,51,48,49,46,56,56,56,44,54,
-52,57,57,32,76,50,56,53,46,55,55,56,44,54,52,57,57,32,67,50,56,52,46,55,57,54,44,54,52,57,57,32,50,56,52,44,54,52,57,56,46,50,48,52,32,50,56,52,44,54,52,57,55,46,50,50,50,32,76,50,56,52,44,54,52,57,48,
-46,55,55,55,32,67,50,56,52,44,54,52,56,57,46,56,52,55,32,50,56,52,46,55,48,55,44,54,52,56,57,32,50,56,53,46,56,56,56,44,54,52,56,57,32,76,50,56,55,46,48,48,55,44,54,52,56,57,32,67,50,56,55,46,53,53,53,
-44,54,52,56,57,32,50,56,56,44,54,52,56,57,46,52,52,52,32,50,56,56,44,54,52,56,57,46,57,57,51,32,76,50,56,56,44,54,52,57,48,46,48,48,54,32,67,50,56,56,44,54,52,57,48,46,53,53,53,32,50,56,55,46,53,53,53,
-44,54,52,57,49,32,50,56,55,46,48,48,55,44,54,52,57,49,32,76,50,56,54,46,57,57,51,44,54,52,57,49,32,67,50,56,54,46,52,52,53,44,54,52,57,49,32,50,56,54,44,54,52,57,49,46,52,52,52,32,50,56,54,44,54,52,57,
-49,46,57,57,51,32,76,50,56,54,44,54,52,57,54,46,48,48,54,32,67,50,56,54,44,54,52,57,54,46,53,53,53,32,50,56,54,46,52,52,53,44,54,52,57,55,32,50,56,54,46,57,57,51,44,54,52,57,55,32,76,51,48,49,46,48,48,
-55,44,54,52,57,55,32,67,51,48,49,46,53,53,53,44,54,52,57,55,32,51,48,50,44,54,52,57,54,46,53,53,53,32,51,48,50,44,54,52,57,54,46,48,48,54,32,76,51,48,50,44,54,52,57,49,46,57,57,51,32,67,51,48,50,44,54,
-52,57,49,46,52,52,52,32,51,48,49,46,53,53,53,44,54,52,57,49,32,51,48,49,46,48,48,55,44,54,52,57,49,32,76,51,48,48,46,57,57,51,44,54,52,57,49,32,67,51,48,48,46,52,52,53,44,54,52,57,49,32,51,48,48,44,54,
-52,57,48,46,53,53,53,32,51,48,48,44,54,52,57,48,46,48,48,54,32,76,51,48,48,44,54,52,56,57,46,57,57,51,32,67,51,48,48,44,54,52,56,57,46,52,52,52,32,51,48,48,46,52,52,53,44,54,52,56,57,32,51,48,48,46,57,
-57,51,44,54,52,56,57,32,76,51,48,50,46,50,50,50,44,54,52,56,57,32,67,51,48,51,46,50,48,52,44,54,52,56,57,32,51,48,52,44,54,52,56,57,46,55,57,54,32,51,48,52,44,54,52,57,48,46,55,55,55,32,76,51,48,52,44,
-54,52,57,55,46,50,50,50,32,90,34,32,105,100,61,34,97,114,114,111,119,95,105,110,95,100,111,119,110,45,91,35,51,52,53,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,
-10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::paste_svg = (const char*) resource_VASTWaveTableEditorComponent_paste_svg;
-const int VASTWaveTableEditorComponent::paste_svgSize = 1977;
-
-// JUCER_RESOURCE: plus_svg, 1650, "../../Resources/Icons/plus.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_plus_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,56,
-34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,49,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,49,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,
-47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,
-45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,
-105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,110,101,119,95,116,97,98,32,91,35,49,53,48,50,93,60,47,116,105,116,108,101,62,10,32,32,32,32,60,
-100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,32,32,60,103,32,
-105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,110,101,34,32,102,
-105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,105,101,119,34,
-32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,51,55,57,46,48,48,48,48,48,48,44,32,45,50,56,48,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,35,70,70,70,70,70,
-70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,48,48,48,48,48,48,
-44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,51,52,49,46,57,44,49,51,55,46,50,54,49,32,67,51,52,49,46,57,44,49,51,55,
-46,56,49,49,32,51,52,49,46,52,57,55,56,53,44,49,51,56,32,51,52,48,46,57,50,48,51,53,44,49,51,56,32,76,51,51,49,46,52,55,48,51,53,44,49,51,56,32,67,51,51,48,46,56,57,50,56,53,44,49,51,56,32,51,51,48,46,
-51,53,44,49,51,55,46,56,49,49,32,51,51,48,46,51,53,44,49,51,55,46,50,54,49,32,76,51,51,48,46,51,53,44,49,51,53,32,76,51,51,55,46,50,52,53,51,53,44,49,51,53,32,67,51,51,56,46,49,49,52,55,53,44,49,51,53,
-32,51,51,56,46,55,53,44,49,51,52,46,53,56,57,32,51,51,56,46,55,53,44,49,51,51,46,55,54,49,32,76,51,51,56,46,55,53,44,49,50,55,32,76,51,52,48,46,57,50,48,51,53,44,49,50,55,32,67,51,52,49,46,52,57,57,57,
-53,44,49,50,55,32,51,52,49,46,57,44,49,50,55,46,55,48,57,32,51,52,49,46,57,44,49,50,56,46,50,54,49,32,76,51,52,49,46,57,44,49,51,55,46,50,54,49,32,90,32,77,51,50,54,46,50,50,48,51,53,44,49,51,51,32,67,
-51,50,53,46,54,52,50,56,53,44,49,51,51,32,51,50,53,46,49,44,49,51,50,46,56,49,49,32,51,50,53,46,49,44,49,51,50,46,50,54,49,32,76,51,50,53,46,49,44,49,50,51,46,50,54,49,32,67,51,50,53,46,49,44,49,50,50,
-46,55,48,57,32,51,50,53,46,54,51,57,55,44,49,50,50,32,51,50,54,46,50,50,48,51,53,44,49,50,50,32,76,51,51,53,46,54,55,48,51,53,44,49,50,50,32,67,51,51,54,46,50,52,57,57,53,44,49,50,50,32,51,51,54,46,54,
-53,44,49,50,50,46,55,48,57,32,51,51,54,46,54,53,44,49,50,51,46,50,54,49,32,76,51,51,54,46,54,53,44,49,51,50,46,50,54,49,32,67,51,51,54,46,54,53,44,49,51,50,46,56,49,49,32,51,51,54,46,50,52,55,56,53,44,
-49,51,51,32,51,51,53,46,54,55,48,51,53,44,49,51,51,32,76,51,50,54,46,50,50,48,51,53,44,49,51,51,32,90,32,77,51,52,50,46,52,57,53,51,53,44,49,50,53,32,76,51,51,56,46,55,53,44,49,50,53,32,76,51,51,56,46,
-55,53,44,49,50,49,46,55,54,49,32,67,51,51,56,46,55,53,44,49,50,48,46,57,51,51,32,51,51,56,46,49,49,52,55,53,44,49,50,48,32,51,51,55,46,50,52,53,51,53,44,49,50,48,32,76,51,50,52,46,54,52,53,51,53,44,49,
-50,48,32,67,51,50,51,46,55,55,57,49,44,49,50,48,32,51,50,51,44,49,50,48,46,57,51,54,32,51,50,51,44,49,50,49,46,55,54,49,32,76,51,50,51,44,49,51,51,46,55,54,49,32,67,51,50,51,44,49,51,52,46,53,56,54,32,
-51,50,51,46,55,55,57,49,44,49,51,53,32,51,50,52,46,54,52,53,51,53,44,49,51,53,32,76,51,50,56,46,50,53,44,49,51,53,32,76,51,50,56,46,50,53,44,49,51,56,46,55,54,49,32,67,51,50,56,46,50,53,44,49,51,57,46,
-53,56,54,32,51,50,57,46,48,50,57,49,44,49,52,48,32,51,50,57,46,56,57,53,51,53,44,49,52,48,32,76,51,52,50,46,52,57,53,51,53,44,49,52,48,32,67,51,52,51,46,51,54,52,55,53,44,49,52,48,32,51,52,52,44,49,51,
-57,46,53,56,57,32,51,52,52,44,49,51,56,46,55,54,49,32,76,51,52,52,44,49,50,54,46,55,54,49,32,67,51,52,52,44,49,50,53,46,57,51,51,32,51,52,51,46,51,54,52,55,53,44,49,50,53,32,51,52,50,46,52,57,53,51,53,
-44,49,50,53,32,76,51,52,50,46,52,57,53,51,53,44,49,50,53,32,90,34,32,105,100,61,34,110,101,119,95,116,97,98,45,91,35,49,53,48,50,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,
-60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::plus_svg = (const char*) resource_VASTWaveTableEditorComponent_plus_svg;
-const int VASTWaveTableEditorComponent::plus_svgSize = 1650;
-
-// JUCER_RESOURCE: save_svg, 1353, "../../Resources/Icons/save.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_save_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,56,
-34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,49,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,49,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,
-47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,
-45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,
-105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,115,97,118,101,95,105,116,101,109,32,91,35,49,52,48,56,93,60,47,116,105,116,108,101,62,10,32,32,
-32,32,60,100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,32,32,
-60,103,32,105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,110,101,
-34,32,102,105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,105,101,
-119,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,51,57,46,48,48,48,48,48,48,44,32,45,54,56,48,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,35,70,70,
-70,70,70,70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,48,48,48,
-48,48,48,44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,57,48,46,50,49,56,55,53,44,53,50,53,32,76,57,50,46,51,49,56,55,
-53,44,53,50,53,32,76,57,50,46,51,49,56,55,53,44,53,50,51,32,76,57,48,46,50,49,56,55,53,44,53,50,51,32,76,57,48,46,50,49,56,55,53,44,53,50,53,32,90,32,77,56,55,46,50,44,53,51,54,32,76,57,57,46,56,44,53,
-51,54,32,76,57,57,46,56,44,53,51,52,32,76,56,55,46,50,44,53,51,52,32,76,56,55,46,50,44,53,51,54,32,90,32,77,56,55,46,50,44,53,51,50,32,76,57,57,46,56,44,53,51,50,32,76,57,57,46,56,44,53,51,48,32,76,56,
-55,46,50,44,53,51,48,32,76,56,55,46,50,44,53,51,50,32,90,32,77,49,48,49,46,57,44,53,51,56,32,76,56,53,46,49,44,53,51,56,32,76,56,53,46,49,44,53,50,54,46,56,51,55,32,76,56,55,46,50,44,53,50,52,46,56,51,
-55,32,76,56,55,46,50,44,53,50,56,32,76,56,56,46,49,49,56,55,53,44,53,50,56,32,76,56,57,46,51,44,53,50,56,32,76,57,55,46,55,44,53,50,56,32,76,57,57,46,52,55,49,51,53,44,53,50,56,32,76,57,57,46,56,44,53,
-50,56,32,76,57,57,46,56,44,53,50,50,32,76,49,48,49,46,57,44,53,50,50,32,76,49,48,49,46,57,44,53,51,56,32,90,32,77,56,57,46,51,44,53,50,50,46,56,51,55,32,76,57,48,46,49,55,56,56,53,44,53,50,50,32,76,57,
-55,46,55,44,53,50,50,32,76,57,55,46,55,44,53,50,54,32,76,56,57,46,51,44,53,50,54,32,76,56,57,46,51,44,53,50,50,46,56,51,55,32,90,32,77,49,48,51,46,57,54,54,52,44,53,50,48,32,76,49,48,49,46,56,54,54,52,
-44,53,50,48,32,76,56,57,46,51,44,53,50,48,32,76,56,57,46,51,44,53,50,48,46,48,48,56,32,76,56,55,46,50,48,56,52,44,53,50,50,32,76,56,55,46,50,44,53,50,50,32,76,56,55,46,50,44,53,50,50,46,48,48,56,32,76,
-56,51,46,48,48,56,52,44,53,50,54,32,76,56,51,44,53,50,54,32,76,56,51,44,53,51,56,32,76,56,51,44,53,52,48,32,76,56,53,46,49,44,53,52,48,32,76,49,48,49,46,56,54,54,52,44,53,52,48,32,76,49,48,51,46,57,54,
-54,52,44,53,52,48,32,76,49,48,52,44,53,52,48,32,76,49,48,52,44,53,51,56,32,76,49,48,52,44,53,50,50,32,76,49,48,52,44,53,50,48,32,76,49,48,51,46,57,54,54,52,44,53,50,48,32,90,34,32,105,100,61,34,115,97,
-118,101,95,105,116,101,109,45,91,35,49,52,48,56,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,
-10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::save_svg = (const char*) resource_VASTWaveTableEditorComponent_save_svg;
-const int VASTWaveTableEditorComponent::save_svgSize = 1353;
-
-// JUCER_RESOURCE: select_all_svg, 1470, "../../Resources/Icons/select_all.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_select_all_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,
-45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,48,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,
-119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,
-48,48,47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,
-33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,
-100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,97,114,114,111,119,95,97,108,108,32,91,35,51,50,56,93,60,47,116,105,116,108,101,62,10,32,32,
-32,32,60,100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,32,32,
-60,103,32,105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,110,101,
-34,32,102,105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,105,101,
-119,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,50,50,48,46,48,48,48,48,48,48,44,32,45,54,55,49,57,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,35,70,
-70,70,70,70,70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,48,48,
-48,48,48,48,44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,49,55,50,44,54,53,55,49,32,76,49,55,54,44,54,53,55,49,32,76,
-49,55,54,44,54,53,54,55,32,76,49,55,50,44,54,53,54,55,32,76,49,55,50,44,54,53,55,49,32,90,32,77,49,56,52,44,54,53,54,56,46,57,57,32,76,49,56,48,46,52,54,53,44,54,53,54,53,46,52,53,53,32,76,49,55,57,46,
-48,53,44,54,53,54,54,46,56,54,57,32,76,49,56,48,46,49,56,49,44,54,53,54,56,32,76,49,55,56,44,54,53,54,56,32,76,49,55,56,44,54,53,54,53,32,76,49,55,53,44,54,53,54,53,32,76,49,55,53,44,54,53,54,50,46,56,
-49,57,32,76,49,55,54,46,49,51,49,44,54,53,54,51,46,57,53,32,76,49,55,55,46,53,52,53,44,54,53,54,50,46,53,51,53,32,76,49,55,52,46,48,49,44,54,53,53,57,32,76,49,55,52,44,54,53,53,57,46,48,49,32,76,49,55,
-51,46,57,57,44,54,53,53,57,32,76,49,55,48,46,52,53,53,44,54,53,54,50,46,53,51,53,32,76,49,55,49,46,56,54,57,44,54,53,54,51,46,57,53,32,76,49,55,51,44,54,53,54,50,46,56,49,57,32,76,49,55,51,44,54,53,54,
-53,32,76,49,55,48,44,54,53,54,53,32,76,49,55,48,44,54,53,54,56,32,76,49,54,55,46,56,49,57,44,54,53,54,56,32,76,49,54,56,46,57,53,44,54,53,54,54,46,56,54,57,32,76,49,54,55,46,53,51,54,44,54,53,54,53,46,
-52,53,53,32,76,49,54,52,44,54,53,54,56,46,57,57,32,76,49,54,52,46,48,49,44,54,53,54,57,32,76,49,54,52,44,54,53,54,57,46,48,49,32,76,49,54,55,46,53,51,54,44,54,53,55,50,46,53,52,53,32,76,49,54,56,46,57,
-53,44,54,53,55,49,46,49,51,49,32,76,49,54,55,46,56,49,57,44,54,53,55,48,32,76,49,55,48,44,54,53,55,48,32,76,49,55,48,44,54,53,55,51,32,76,49,55,51,44,54,53,55,51,32,76,49,55,51,44,54,53,55,53,46,49,56,
-49,32,76,49,55,49,46,56,54,57,44,54,53,55,52,46,48,53,32,76,49,55,48,46,52,53,53,44,54,53,55,53,46,52,54,52,32,76,49,55,51,46,57,57,44,54,53,55,57,32,76,49,55,52,44,54,53,55,56,46,57,57,32,76,49,55,52,
-46,48,49,44,54,53,55,57,32,76,49,55,55,46,53,52,53,44,54,53,55,53,46,52,54,52,32,76,49,55,54,46,49,51,49,44,54,53,55,52,46,48,53,32,76,49,55,53,44,54,53,55,53,46,49,56,49,32,76,49,55,53,44,54,53,55,51,
-32,76,49,55,56,44,54,53,55,51,32,76,49,55,56,44,54,53,55,48,32,76,49,56,48,46,49,56,49,44,54,53,55,48,32,76,49,55,57,46,48,53,44,54,53,55,49,46,49,51,49,32,76,49,56,48,46,52,54,53,44,54,53,55,50,46,53,
-52,53,32,76,49,56,52,44,54,53,54,57,46,48,49,32,76,49,56,51,46,57,57,44,54,53,54,57,32,76,49,56,52,44,54,53,54,56,46,57,57,32,90,34,32,105,100,61,34,97,114,114,111,119,95,97,108,108,45,91,35,51,50,56,
-93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::select_all_svg = (const char*) resource_VASTWaveTableEditorComponent_select_all_svg;
-const int VASTWaveTableEditorComponent::select_all_svgSize = 1470;
-
-// JUCER_RESOURCE: zoom_in_svg, 1528, "../../Resources/Icons/zoom_in.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_zoom_in_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,
-56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,49,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,49,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,
-47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,
-45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,
-105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,122,111,111,109,95,105,110,32,91,35,49,52,54,49,93,60,47,116,105,116,108,101,62,10,32,32,32,32,
-60,100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,32,32,60,103,
-32,105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,110,101,34,32,
-102,105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,105,101,119,
-34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,52,49,57,46,48,48,48,48,48,48,44,32,45,52,52,48,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,35,70,70,70,70,
-70,70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,48,48,48,48,48,
-48,44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,51,55,50,46,52,53,44,50,56,54,46,57,54,55,52,49,57,32,76,51,55,53,46,
-54,44,50,56,54,46,57,54,55,52,49,57,32,76,51,55,53,46,54,44,50,56,56,46,57,55,50,52,51,49,32,76,51,55,50,46,52,53,44,50,56,56,46,57,55,50,52,51,49,32,76,51,55,50,46,52,53,44,50,57,49,46,57,55,57,57,53,
-32,76,51,55,48,46,51,53,44,50,57,49,46,57,55,57,57,53,32,76,51,55,48,46,51,53,44,50,56,56,46,57,55,50,52,51,49,32,76,51,54,55,46,50,44,50,56,56,46,57,55,50,52,51,49,32,76,51,54,55,46,50,44,50,56,54,46,
-57,54,55,52,49,57,32,76,51,55,48,46,51,53,44,50,56,54,46,57,54,55,52,49,57,32,76,51,55,48,46,51,53,44,50,56,51,46,57,53,57,57,32,76,51,55,50,46,52,53,44,50,56,51,46,57,53,57,57,32,76,51,55,50,46,52,53,
-44,50,56,54,46,57,54,55,52,49,57,32,90,32,77,51,56,52,44,50,57,56,46,53,56,50,52,53,54,32,76,51,56,50,46,53,49,53,51,44,51,48,48,32,76,51,55,56,46,48,54,48,49,53,44,50,57,53,46,55,52,54,51,54,54,32,76,
-51,55,57,46,53,52,52,56,53,44,50,57,52,46,51,50,56,56,50,50,32,76,51,56,52,44,50,57,56,46,53,56,50,52,53,54,32,90,32,77,51,55,49,46,52,44,50,57,52,46,48,51,53,48,56,56,32,67,51,54,55,46,57,50,54,54,44,
-50,57,52,46,48,51,53,48,56,56,32,51,54,53,46,49,44,50,57,49,46,51,51,55,51,52,51,32,51,54,53,46,49,44,50,56,56,46,48,50,48,48,53,32,67,51,54,53,46,49,44,50,56,52,46,55,48,51,55,53,57,32,51,54,55,46,57,
-50,54,54,44,50,56,50,46,48,48,53,48,49,51,32,51,55,49,46,52,44,50,56,50,46,48,48,53,48,49,51,32,67,51,55,52,46,56,55,51,52,44,50,56,50,46,48,48,53,48,49,51,32,51,55,55,46,55,44,50,56,52,46,55,48,51,55,
-53,57,32,51,55,55,46,55,44,50,56,56,46,48,50,48,48,53,32,67,51,55,55,46,55,44,50,57,49,46,51,51,55,51,52,51,32,51,55,52,46,56,55,51,52,44,50,57,52,46,48,51,53,48,56,56,32,51,55,49,46,52,44,50,57,52,46,
-48,51,53,48,56,56,32,76,51,55,49,46,52,44,50,57,52,46,48,51,53,48,56,56,32,90,32,77,51,55,49,46,52,44,50,56,48,32,67,51,54,54,46,55,54,49,49,44,50,56,48,32,51,54,51,44,50,56,51,46,53,57,48,57,55,55,32,
-51,54,51,44,50,56,56,46,48,50,48,48,53,32,67,51,54,51,44,50,57,50,46,52,53,48,49,50,53,32,51,54,54,46,55,54,49,49,44,50,57,54,46,48,52,48,49,32,51,55,49,46,52,44,50,57,54,46,48,52,48,49,32,67,51,55,54,
-46,48,51,56,57,44,50,57,54,46,48,52,48,49,32,51,55,57,46,56,44,50,57,50,46,52,53,48,49,50,53,32,51,55,57,46,56,44,50,56,56,46,48,50,48,48,53,32,67,51,55,57,46,56,44,50,56,51,46,53,57,48,57,55,55,32,51,
-55,54,46,48,51,56,57,44,50,56,48,32,51,55,49,46,52,44,50,56,48,32,76,51,55,49,46,52,44,50,56,48,32,90,34,32,105,100,61,34,122,111,111,109,95,105,110,45,91,35,49,52,54,49,93,34,62,60,47,112,97,116,104,
-62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::zoom_in_svg = (const char*) resource_VASTWaveTableEditorComponent_zoom_in_svg;
-const int VASTWaveTableEditorComponent::zoom_in_svgSize = 1528;
-
-// JUCER_RESOURCE: zoom_out_svg, 1506, "../../Resources/Icons/zoom_out.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_zoom_out_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,
-45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,49,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,
-119,66,111,120,61,34,48,32,48,32,50,49,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,
-48,48,47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,
-33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,
-100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,122,111,111,109,95,111,117,116,32,91,35,49,52,53,57,93,60,47,116,105,116,108,101,62,10,32,32,
-32,32,60,100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,32,32,
-60,103,32,105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,110,101,
-34,32,102,105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,105,101,
-119,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,57,57,46,48,48,48,48,48,48,44,32,45,52,56,48,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,35,70,70,70,
-70,70,70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,48,48,48,48,
-48,48,44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,52,55,46,51,50,53,52,51,55,55,44,51,50,56,46,57,55,50,52,51,49,32,
-76,53,53,46,57,55,54,51,49,51,49,44,51,50,56,46,57,55,50,52,51,49,32,76,53,53,46,57,55,54,51,49,51,49,44,51,50,54,46,57,54,55,52,49,57,32,76,52,55,46,51,50,53,52,51,55,55,44,51,50,54,46,57,54,55,52,49,
-57,32,76,52,55,46,51,50,53,52,51,55,55,44,51,50,56,46,57,55,50,52,51,49,32,90,32,77,54,52,44,51,51,56,46,53,56,50,52,53,54,32,76,54,50,46,52,54,57,56,55,54,52,44,51,52,48,32,76,53,55,46,56,56,50,55,52,
-57,55,44,51,51,53,46,55,52,54,51,54,54,32,76,53,57,46,52,49,49,55,57,50,44,51,51,52,46,51,50,56,56,50,50,32,76,54,52,44,51,51,56,46,53,56,50,52,53,54,32,90,32,77,53,49,46,54,53,48,56,55,53,52,44,51,51,
-52,46,48,51,53,48,56,56,32,67,52,56,46,48,55,50,54,53,55,49,44,51,51,52,46,48,51,53,48,56,56,32,52,53,46,49,54,50,55,49,56,56,44,51,51,49,46,51,51,55,51,52,51,32,52,53,46,49,54,50,55,49,56,56,44,51,50,
-56,46,48,50,48,48,53,32,67,52,53,46,49,54,50,55,49,56,56,44,51,50,52,46,55,48,51,55,53,57,32,52,56,46,48,55,50,54,53,55,49,44,51,50,50,46,48,48,53,48,49,51,32,53,49,46,54,53,48,56,55,53,52,44,51,50,50,
-46,48,48,53,48,49,51,32,67,53,53,46,50,50,56,48,49,50,52,44,51,50,50,46,48,48,53,48,49,51,32,53,56,46,49,51,57,48,51,49,57,44,51,50,52,46,55,48,51,55,53,57,32,53,56,46,49,51,57,48,51,49,57,44,51,50,56,
-46,48,50,48,48,53,32,67,53,56,46,49,51,57,48,51,49,57,44,51,51,49,46,51,51,55,51,52,51,32,53,53,46,50,50,56,48,49,50,52,44,51,51,52,46,48,51,53,48,56,56,32,53,49,46,54,53,48,56,55,53,52,44,51,51,52,46,
-48,51,53,48,56,56,32,76,53,49,46,54,53,48,56,55,53,52,44,51,51,52,46,48,51,53,48,56,56,32,90,32,77,53,49,46,54,53,48,56,55,53,52,44,51,50,48,32,67,52,54,46,56,55,50,51,52,56,49,44,51,50,48,32,52,51,44,
-51,50,51,46,53,57,48,57,55,55,32,52,51,44,51,50,56,46,48,50,48,48,53,32,67,52,51,44,51,51,50,46,52,52,57,49,50,51,32,52,54,46,56,55,50,51,52,56,49,44,51,51,54,46,48,52,48,49,32,53,49,46,54,53,48,56,55,
-53,52,44,51,51,54,46,48,52,48,49,32,67,53,54,46,52,50,56,51,50,49,51,44,51,51,54,46,48,52,48,49,32,54,48,46,51,48,49,55,53,48,56,44,51,51,50,46,52,52,57,49,50,51,32,54,48,46,51,48,49,55,53,48,56,44,51,
-50,56,46,48,50,48,48,53,32,67,54,48,46,51,48,49,55,53,48,56,44,51,50,51,46,53,57,48,57,55,55,32,53,54,46,52,50,56,51,50,49,51,44,51,50,48,32,53,49,46,54,53,48,56,55,53,52,44,51,50,48,32,76,53,49,46,54,
-53,48,56,55,53,52,44,51,50,48,32,90,34,32,105,100,61,34,122,111,111,109,95,111,117,116,45,91,35,49,52,53,57,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,
-32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::zoom_out_svg = (const char*) resource_VASTWaveTableEditorComponent_zoom_out_svg;
-const int VASTWaveTableEditorComponent::zoom_out_svgSize = 1506;
-
+VAST_ICON(VASTWaveTableEditorComponent, add)
+VAST_ICON(VASTWaveTableEditorComponent, copy)
+VAST_ICON(VASTWaveTableEditorComponent, cut)
+VAST_ICON_AS(VASTWaveTableEditorComponent, delete, delete_)
+VAST_ICON(VASTWaveTableEditorComponent, duplicate)
+VAST_ICON(VASTWaveTableEditorComponent, minus)
+VAST_ICON(VASTWaveTableEditorComponent, normalize)
+VAST_ICON(VASTWaveTableEditorComponent, normalize2)
+VAST_ICON(VASTWaveTableEditorComponent, normalize3)
+VAST_ICON(VASTWaveTableEditorComponent, paste)
+VAST_ICON(VASTWaveTableEditorComponent, plus)
+VAST_ICON(VASTWaveTableEditorComponent, save)
+VAST_ICON(VASTWaveTableEditorComponent, select_all)
+VAST_ICON(VASTWaveTableEditorComponent, zoom_in)
+VAST_ICON(VASTWaveTableEditorComponent, zoom_out)
 // JUCER_RESOURCE: dynamics_svg, 13088, "../../Resources/dynamics.svg"
 static const unsigned char resource_VASTWaveTableEditorComponent_dynamics_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,
 45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,33,45,45,32,67,114,101,97,116,101,100,32,119,105,116,104,32,73,110,107,115,99,97,112,101,32,40,104,116,116,112,58,47,47,119,
@@ -4780,1018 +4383,28 @@ static const unsigned char resource_VASTWaveTableEditorComponent_dynamics_svg[] 
 const char* VASTWaveTableEditorComponent::dynamics_svg = (const char*) resource_VASTWaveTableEditorComponent_dynamics_svg;
 const int VASTWaveTableEditorComponent::dynamics_svgSize = 13088;
 
-// JUCER_RESOURCE: close_svg, 1012, "../../Resources/Icons/close.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_close_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,
-56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,49,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,49,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,
-47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,
-45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,
-105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,99,108,111,115,101,32,91,35,49,53,51,56,93,60,47,116,105,116,108,101,62,10,32,32,32,32,60,100,101,
-115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,32,32,60,103,32,105,100,
-61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,110,101,34,32,102,105,108,
-108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,105,101,119,34,32,116,114,
-97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,51,57,46,48,48,48,48,48,48,44,32,45,49,54,48,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,35,70,70,70,70,70,70,34,62,
-10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,48,48,48,48,48,48,44,32,49,
-54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,56,53,46,49,44,49,56,32,76,49,48,49,46,57,44,49,56,32,76,49,48,49,46,57,44,50,32,
-76,56,53,46,49,44,50,32,76,56,53,46,49,44,49,56,32,90,32,77,56,51,44,50,48,32,76,49,48,52,44,50,48,32,76,49,48,52,44,48,32,76,56,51,44,48,32,76,56,51,44,50,48,32,90,32,77,56,57,46,55,56,55,50,44,49,49,
-46,56,53,54,32,76,57,50,46,48,49,52,50,53,44,57,46,55,51,53,32,76,56,57,46,55,56,55,50,44,55,46,54,49,51,32,76,57,49,46,50,55,49,57,44,54,46,49,57,57,32,76,57,51,46,53,44,56,46,51,50,49,32,76,57,53,46,
-55,50,55,48,53,44,54,46,49,57,57,32,76,57,55,46,50,49,49,55,53,44,55,46,54,49,51,32,76,57,52,46,57,56,52,55,44,57,46,55,51,53,32,76,57,55,46,50,49,49,55,53,44,49,49,46,56,53,54,32,76,57,53,46,55,50,55,
-48,53,44,49,51,46,50,55,32,76,57,51,46,53,44,49,49,46,49,52,57,32,76,57,49,46,50,55,49,57,44,49,51,46,50,55,32,76,56,57,46,55,56,55,50,44,49,49,46,56,53,54,32,90,34,32,105,100,61,34,99,108,111,115,101,
-45,91,35,49,53,51,56,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::close_svg = (const char*) resource_VASTWaveTableEditorComponent_close_svg;
-const int VASTWaveTableEditorComponent::close_svgSize = 1012;
-
-// JUCER_RESOURCE: ramp_svg, 3304, "../../Resources/Icons/ramp.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_ramp_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,56,
-34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,33,45,45,32,67,114,101,97,116,101,100,32,119,105,116,104,32,73,110,107,115,99,97,112,101,32,40,104,116,116,112,58,47,47,119,119,
-119,46,105,110,107,115,99,97,112,101,46,111,114,103,47,41,32,45,45,62,10,10,60,115,118,103,10,32,32,32,120,109,108,110,115,58,100,99,61,34,104,116,116,112,58,47,47,112,117,114,108,46,111,114,103,47,100,
-99,47,101,108,101,109,101,110,116,115,47,49,46,49,47,34,10,32,32,32,120,109,108,110,115,58,99,99,61,34,104,116,116,112,58,47,47,99,114,101,97,116,105,118,101,99,111,109,109,111,110,115,46,111,114,103,
-47,110,115,35,34,10,32,32,32,120,109,108,110,115,58,114,100,102,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,48,50,47,50,50,45,114,100,102,45,115,121,110,116,97,
-120,45,110,115,35,34,10,32,32,32,120,109,108,110,115,58,115,118,103,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,
-61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,58,115,111,100,105,112,111,100,105,61,34,104,116,116,112,58,47,47,115,
-111,100,105,112,111,100,105,46,115,111,117,114,99,101,102,111,114,103,101,46,110,101,116,47,68,84,68,47,115,111,100,105,112,111,100,105,45,48,46,100,116,100,34,10,32,32,32,120,109,108,110,115,58,105,110,
-107,115,99,97,112,101,61,34,104,116,116,112,58,47,47,119,119,119,46,105,110,107,115,99,97,112,101,46,111,114,103,47,110,97,109,101,115,112,97,99,101,115,47,105,110,107,115,99,97,112,101,34,10,32,32,32,
-119,105,100,116,104,61,34,50,49,48,109,109,34,10,32,32,32,104,101,105,103,104,116,61,34,50,57,55,109,109,34,10,32,32,32,118,105,101,119,66,111,120,61,34,48,32,48,32,50,49,48,32,50,57,55,34,10,32,32,32,
-118,101,114,115,105,111,110,61,34,49,46,49,34,10,32,32,32,105,100,61,34,115,118,103,55,53,49,53,34,10,32,32,32,105,110,107,115,99,97,112,101,58,118,101,114,115,105,111,110,61,34,48,46,57,50,46,51,32,40,
-50,52,48,53,53,52,54,44,32,50,48,49,56,45,48,51,45,49,49,41,34,10,32,32,32,115,111,100,105,112,111,100,105,58,100,111,99,110,97,109,101,61,34,114,97,109,112,46,115,118,103,34,62,10,32,32,60,100,101,102,
-115,10,32,32,32,32,32,105,100,61,34,100,101,102,115,55,53,48,57,34,32,47,62,10,32,32,60,115,111,100,105,112,111,100,105,58,110,97,109,101,100,118,105,101,119,10,32,32,32,32,32,105,100,61,34,98,97,115,
-101,34,10,32,32,32,32,32,112,97,103,101,99,111,108,111,114,61,34,35,102,102,102,102,102,102,34,10,32,32,32,32,32,98,111,114,100,101,114,99,111,108,111,114,61,34,35,54,54,54,54,54,54,34,10,32,32,32,32,
-32,98,111,114,100,101,114,111,112,97,99,105,116,121,61,34,49,46,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,111,112,97,99,105,116,121,61,34,48,46,48,34,10,32,32,32,32,32,105,
-110,107,115,99,97,112,101,58,112,97,103,101,115,104,97,100,111,119,61,34,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,122,111,111,109,61,34,49,46,52,34,10,32,32,32,32,32,105,110,107,115,99,
-97,112,101,58,99,120,61,34,50,49,49,46,56,51,54,55,51,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,121,61,34,54,53,49,46,53,53,51,55,53,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,
-100,111,99,117,109,101,110,116,45,117,110,105,116,115,61,34,109,109,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,117,114,114,101,110,116,45,108,97,121,101,114,61,34,108,97,121,101,114,49,34,
-10,32,32,32,32,32,115,104,111,119,103,114,105,100,61,34,102,97,108,115,101,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,119,105,100,116,104,61,34,51,56,52,48,34,10,
-32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,104,101,105,103,104,116,61,34,50,48,53,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,120,
-61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,121,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,109,
-97,120,105,109,105,122,101,100,61,34,49,34,32,47,62,10,32,32,60,109,101,116,97,100,97,116,97,10,32,32,32,32,32,105,100,61,34,109,101,116,97,100,97,116,97,55,53,49,50,34,62,10,32,32,32,32,60,114,100,102,
-58,82,68,70,62,10,32,32,32,32,32,32,60,99,99,58,87,111,114,107,10,32,32,32,32,32,32,32,32,32,114,100,102,58,97,98,111,117,116,61,34,34,62,10,32,32,32,32,32,32,32,32,60,100,99,58,102,111,114,109,97,116,
-62,105,109,97,103,101,47,115,118,103,43,120,109,108,60,47,100,99,58,102,111,114,109,97,116,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,121,112,101,10,32,32,32,32,32,32,32,32,32,32,32,114,100,102,58,
-114,101,115,111,117,114,99,101,61,34,104,116,116,112,58,47,47,112,117,114,108,46,111,114,103,47,100,99,47,100,99,109,105,116,121,112,101,47,83,116,105,108,108,73,109,97,103,101,34,32,47,62,10,32,32,32,
-32,32,32,32,32,60,100,99,58,116,105,116,108,101,62,60,47,100,99,58,116,105,116,108,101,62,10,32,32,32,32,32,32,60,47,99,99,58,87,111,114,107,62,10,32,32,32,32,60,47,114,100,102,58,82,68,70,62,10,32,32,
-60,47,109,101,116,97,100,97,116,97,62,10,32,32,60,103,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,108,97,98,101,108,61,34,69,98,101,110,101,32,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,
-101,58,103,114,111,117,112,109,111,100,101,61,34,108,97,121,101,114,34,10,32,32,32,32,32,105,100,61,34,108,97,121,101,114,49,34,62,10,32,32,32,32,60,112,97,116,104,10,32,32,32,32,32,32,32,115,116,121,
-108,101,61,34,99,111,108,111,114,58,35,48,48,48,48,48,48,59,102,111,110,116,45,115,116,121,108,101,58,110,111,114,109,97,108,59,102,111,110,116,45,118,97,114,105,97,110,116,58,110,111,114,109,97,108,59,
-102,111,110,116,45,119,101,105,103,104,116,58,110,111,114,109,97,108,59,102,111,110,116,45,115,116,114,101,116,99,104,58,110,111,114,109,97,108,59,102,111,110,116,45,115,105,122,101,58,109,101,100,105,
-117,109,59,108,105,110,101,45,104,101,105,103,104,116,58,110,111,114,109,97,108,59,102,111,110,116,45,102,97,109,105,108,121,58,115,97,110,115,45,115,101,114,105,102,59,102,111,110,116,45,118,97,114,105,
-97,110,116,45,108,105,103,97,116,117,114,101,115,58,110,111,114,109,97,108,59,102,111,110,116,45,118,97,114,105,97,110,116,45,112,111,115,105,116,105,111,110,58,110,111,114,109,97,108,59,102,111,110,116,
-45,118,97,114,105,97,110,116,45,99,97,112,115,58,110,111,114,109,97,108,59,102,111,110,116,45,118,97,114,105,97,110,116,45,110,117,109,101,114,105,99,58,110,111,114,109,97,108,59,102,111,110,116,45,118,
-97,114,105,97,110,116,45,97,108,116,101,114,110,97,116,101,115,58,110,111,114,109,97,108,59,102,111,110,116,45,102,101,97,116,117,114,101,45,115,101,116,116,105,110,103,115,58,110,111,114,109,97,108,59,
-116,101,120,116,45,105,110,100,101,110,116,58,48,59,116,101,120,116,45,97,108,105,103,110,58,115,116,97,114,116,59,116,101,120,116,45,100,101,99,111,114,97,116,105,111,110,58,110,111,110,101,59,116,101,
-120,116,45,100,101,99,111,114,97,116,105,111,110,45,108,105,110,101,58,110,111,110,101,59,116,101,120,116,45,100,101,99,111,114,97,116,105,111,110,45,115,116,121,108,101,58,115,111,108,105,100,59,116,
-101,120,116,45,100,101,99,111,114,97,116,105,111,110,45,99,111,108,111,114,58,35,48,48,48,48,48,48,59,108,101,116,116,101,114,45,115,112,97,99,105,110,103,58,110,111,114,109,97,108,59,119,111,114,100,
-45,115,112,97,99,105,110,103,58,110,111,114,109,97,108,59,116,101,120,116,45,116,114,97,110,115,102,111,114,109,58,110,111,110,101,59,119,114,105,116,105,110,103,45,109,111,100,101,58,108,114,45,116,98,
-59,100,105,114,101,99,116,105,111,110,58,108,116,114,59,116,101,120,116,45,111,114,105,101,110,116,97,116,105,111,110,58,109,105,120,101,100,59,100,111,109,105,110,97,110,116,45,98,97,115,101,108,105,
-110,101,58,97,117,116,111,59,98,97,115,101,108,105,110,101,45,115,104,105,102,116,58,98,97,115,101,108,105,110,101,59,116,101,120,116,45,97,110,99,104,111,114,58,115,116,97,114,116,59,119,104,105,116,
-101,45,115,112,97,99,101,58,110,111,114,109,97,108,59,115,104,97,112,101,45,112,97,100,100,105,110,103,58,48,59,99,108,105,112,45,114,117,108,101,58,110,111,110,122,101,114,111,59,100,105,115,112,108,
-97,121,58,105,110,108,105,110,101,59,111,118,101,114,102,108,111,119,58,118,105,115,105,98,108,101,59,118,105,115,105,98,105,108,105,116,121,58,118,105,115,105,98,108,101,59,111,112,97,99,105,116,121,
-58,49,59,105,115,111,108,97,116,105,111,110,58,97,117,116,111,59,109,105,120,45,98,108,101,110,100,45,109,111,100,101,58,110,111,114,109,97,108,59,99,111,108,111,114,45,105,110,116,101,114,112,111,108,
-97,116,105,111,110,58,115,82,71,66,59,99,111,108,111,114,45,105,110,116,101,114,112,111,108,97,116,105,111,110,45,102,105,108,116,101,114,115,58,108,105,110,101,97,114,82,71,66,59,115,111,108,105,100,
-45,99,111,108,111,114,58,35,48,48,48,48,48,48,59,115,111,108,105,100,45,111,112,97,99,105,116,121,58,49,59,118,101,99,116,111,114,45,101,102,102,101,99,116,58,110,111,110,101,59,102,105,108,108,58,35,
-102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,49,59,102,105,108,108,45,114,117,108,101,58,110,111,110,122,101,114,111,59,115,116,114,111,107,101,58,110,111,110,101,59,115,
-116,114,111,107,101,45,119,105,100,116,104,58,48,46,50,54,52,53,56,51,51,50,112,120,59,115,116,114,111,107,101,45,108,105,110,101,99,97,112,58,98,117,116,116,59,115,116,114,111,107,101,45,108,105,110,
-101,106,111,105,110,58,109,105,116,101,114,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,116,114,111,107,101,45,100,97,115,104,97,114,114,97,121,58,110,111,110,101,
-59,115,116,114,111,107,101,45,100,97,115,104,111,102,102,115,101,116,58,48,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,59,99,111,108,111,114,45,114,101,110,100,101,114,105,110,103,58,
-97,117,116,111,59,105,109,97,103,101,45,114,101,110,100,101,114,105,110,103,58,97,117,116,111,59,115,104,97,112,101,45,114,101,110,100,101,114,105,110,103,58,97,117,116,111,59,116,101,120,116,45,114,101,
-110,100,101,114,105,110,103,58,97,117,116,111,59,101,110,97,98,108,101,45,98,97,99,107,103,114,111,117,110,100,58,97,99,99,117,109,117,108,97,116,101,34,10,32,32,32,32,32,32,32,100,61,34,109,32,49,54,
-53,46,54,50,51,48,53,44,55,51,46,51,51,53,57,51,56,32,99,32,45,55,46,50,50,51,49,57,44,49,46,56,51,52,50,53,54,32,45,49,50,46,57,56,50,55,53,44,55,46,56,50,48,57,56,32,45,49,57,46,55,48,52,57,52,44,49,
-49,46,48,51,54,57,53,52,32,67,32,49,48,48,46,49,52,57,54,54,44,49,49,50,46,51,48,50,50,55,32,53,52,46,54,52,53,51,51,54,44,49,52,48,46,54,54,52,55,51,32,56,46,57,51,57,52,53,51,49,44,49,54,56,46,55,48,
-49,49,55,32,55,46,52,53,52,50,54,54,44,49,55,57,46,48,48,54,53,56,32,50,49,46,53,56,50,48,49,57,44,49,56,55,46,55,56,56,53,51,32,50,57,46,52,53,55,48,51,49,44,49,56,48,46,50,51,54,51,51,32,56,50,46,54,
-57,53,52,50,57,44,49,52,54,46,53,56,54,48,56,32,49,51,54,46,54,56,54,50,57,44,49,49,52,46,49,48,54,53,55,32,49,57,48,46,49,54,55,57,55,44,56,48,46,56,49,50,53,32,99,32,45,53,46,48,56,56,51,54,44,45,49,
-46,48,57,56,50,52,55,32,45,49,49,46,48,50,56,48,50,44,49,46,53,48,56,56,55,50,32,45,49,53,46,55,51,50,52,50,44,45,48,46,55,55,55,51,52,52,32,45,49,46,52,51,50,49,57,44,45,51,46,53,56,50,53,51,50,32,45,
-52,46,55,48,50,57,53,44,45,54,46,56,48,56,54,49,49,32,45,56,46,56,49,50,53,44,45,54,46,54,57,57,50,49,56,32,122,34,10,32,32,32,32,32,32,32,105,100,61,34,112,97,116,104,56,48,54,48,34,10,32,32,32,32,32,
-32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,34,48,34,32,47,62,10,32,32,60,47,103,62,10,60,47,115,118,103,62,10,0,0};
-
-const char* VASTWaveTableEditorComponent::ramp_svg = (const char*) resource_VASTWaveTableEditorComponent_ramp_svg;
-const int VASTWaveTableEditorComponent::ramp_svgSize = 3304;
-
-// JUCER_RESOURCE: invert_svg, 1014, "../../Resources/Icons/invert.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_invert_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,
-56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,53,112,120,34,32,104,101,105,103,104,116,61,34,50,49,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,53,32,50,49,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,
-47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,
-45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,
-105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,97,114,114,111,119,95,117,112,32,91,35,51,54,57,93,60,47,116,105,116,108,101,62,10,32,32,32,32,
-60,100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,32,32,60,103,
-32,105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,110,101,34,32,
-102,105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,105,101,119,
-34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,56,48,46,48,48,48,48,48,48,44,32,45,54,53,53,57,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,35,70,70,70,
-70,70,70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,48,48,48,48,
-48,48,44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,49,52,50,44,54,52,49,55,46,49,52,54,32,76,49,52,50,44,54,52,48,50,
-46,56,50,56,32,76,49,51,56,46,54,56,52,44,54,52,48,54,46,48,55,49,32,76,49,51,55,46,50,51,52,44,54,52,48,52,46,54,53,55,32,67,49,51,57,46,51,53,53,44,54,52,48,50,46,53,51,53,32,49,52,48,46,55,50,56,44,
-54,52,48,49,46,49,52,52,32,49,52,50,46,56,55,50,44,54,51,57,57,32,67,49,52,52,46,57,51,56,44,54,52,48,49,46,48,54,54,32,49,52,54,46,53,49,53,44,54,52,48,50,46,54,53,50,32,49,52,56,46,53,50,44,54,52,48,
-52,46,54,53,55,32,76,49,52,55,46,49,55,52,44,54,52,48,54,46,48,55,49,32,76,49,52,52,44,54,52,48,50,46,56,50,56,32,76,49,52,52,44,54,52,49,57,46,49,52,54,32,76,49,50,52,44,54,52,49,57,46,49,52,54,32,76,
-49,50,52,44,54,51,57,57,46,49,52,54,32,76,49,50,54,44,54,51,57,57,46,49,52,54,32,76,49,50,54,44,54,52,49,55,46,49,52,54,32,76,49,52,50,44,54,52,49,55,46,49,52,54,32,90,34,32,105,100,61,34,97,114,114,111,
-119,95,117,112,45,91,35,51,54,57,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,
-103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::invert_svg = (const char*) resource_VASTWaveTableEditorComponent_invert_svg;
-const int VASTWaveTableEditorComponent::invert_svgSize = 1014;
-
-// JUCER_RESOURCE: reverse_svg, 996, "../../Resources/Icons/reverse.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_reverse_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,
-56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,48,112,120,34,32,104,101,105,103,104,116,61,34,50,53,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,48,32,50,53,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,
-47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,
-45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,
-105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,97,114,114,111,119,95,114,105,103,104,116,32,91,35,51,55,48,93,60,47,116,105,116,108,101,62,10,
-32,32,32,32,60,100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,
-32,32,60,103,32,105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,
-110,101,34,32,102,105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,
-105,101,119,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,52,48,46,48,48,48,48,48,48,44,32,45,54,53,53,57,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,
-35,70,70,70,70,70,70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,
-48,48,48,48,48,48,44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,56,54,44,54,52,49,55,46,48,48,50,49,57,32,76,57,57,46,
-56,50,56,44,54,52,49,55,46,48,48,50,49,57,32,76,57,54,46,53,56,54,44,54,52,49,51,46,55,53,56,56,32,76,57,56,44,54,52,49,50,46,51,52,52,54,50,32,76,49,48,51,46,54,53,55,44,54,52,49,56,46,48,48,50,51,49,
-32,67,49,48,49,46,53,57,49,44,54,52,50,48,46,48,54,56,53,54,32,49,48,48,46,48,48,53,44,54,52,50,49,46,54,53,52,55,54,32,57,56,44,54,52,50,51,46,54,54,32,76,57,54,46,53,56,54,44,54,52,50,50,46,50,52,53,
-56,51,32,76,57,57,46,56,50,56,44,54,52,49,57,46,48,48,50,52,51,32,76,56,52,44,54,52,49,57,46,48,48,50,52,51,32,76,56,52,44,54,51,57,57,32,76,49,48,52,44,54,51,57,57,32,76,49,48,52,44,54,52,48,49,46,48,
-48,48,50,52,32,76,56,54,44,54,52,48,49,46,48,48,48,50,52,32,76,56,54,44,54,52,49,55,46,48,48,50,49,57,32,90,34,32,105,100,61,34,97,114,114,111,119,95,114,105,103,104,116,45,91,35,51,55,48,93,34,62,60,
-47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::reverse_svg = (const char*) resource_VASTWaveTableEditorComponent_reverse_svg;
-const int VASTWaveTableEditorComponent::reverse_svgSize = 996;
-
-// JUCER_RESOURCE: to_editor_svg, 1192, "../../Resources/Icons/to_editor.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_to_editor_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,
-45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,48,112,120,34,32,104,101,105,103,104,116,61,34,57,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,48,32,57,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,
-115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,45,
-32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,105,
-110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,97,99,116,105,118,105,116,121,32,91,35,57,56,53,93,60,47,116,105,116,108,101,62,10,32,32,32,32,60,100,
-101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,32,32,60,103,32,105,
-100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,110,101,34,32,102,105,
-108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,105,101,119,34,32,116,
-114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,50,54,48,46,48,48,48,48,48,48,44,32,45,51,56,52,53,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,35,70,70,70,70,70,70,
-34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,48,48,48,48,48,48,44,
-32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,50,49,54,46,53,49,50,44,51,54,56,53,32,76,50,49,48,46,55,57,54,44,51,54,57,
-48,46,55,57,32,76,50,48,56,46,48,53,49,44,51,54,56,56,46,49,53,53,32,76,50,48,56,46,48,52,52,44,51,54,56,56,46,49,54,50,32,76,50,48,56,46,48,51,56,44,51,54,56,56,46,49,53,54,32,76,50,48,52,44,51,54,57,
-50,46,51,56,54,32,76,50,48,53,46,52,53,51,44,51,54,57,51,46,56,32,76,50,48,56,46,49,49,53,44,51,54,57,49,46,48,51,51,32,76,50,49,48,46,56,53,57,44,51,54,57,51,46,54,53,51,32,76,50,49,54,46,53,49,50,44,
-51,54,56,55,46,56,56,53,32,76,50,49,57,46,50,53,50,44,51,54,57,48,46,54,54,32,67,50,49,57,46,53,52,53,44,51,54,57,48,46,48,50,56,32,50,50,48,46,48,52,54,44,51,54,56,57,46,53,49,52,32,50,50,48,46,54,54,
-54,44,51,54,56,57,46,50,48,56,32,76,50,49,54,46,53,49,50,44,51,54,56,53,32,90,32,77,50,50,52,44,51,54,57,49,46,57,54,32,67,50,50,52,44,51,54,57,51,46,48,56,55,32,50,50,51,46,48,57,56,44,51,54,57,52,32,
-50,50,49,46,57,56,54,44,51,54,57,52,32,67,50,50,48,46,56,55,52,44,51,54,57,52,32,50,49,57,46,57,55,51,44,51,54,57,51,46,48,56,55,32,50,49,57,46,57,55,51,44,51,54,57,49,46,57,54,32,67,50,49,57,46,57,55,
-51,44,51,54,57,48,46,56,51,51,32,50,50,48,46,56,55,52,44,51,54,56,57,46,57,50,32,50,50,49,46,57,56,54,44,51,54,56,57,46,57,50,32,67,50,50,51,46,48,57,56,44,51,54,56,57,46,57,50,32,50,50,52,44,51,54,57,
-48,46,56,51,51,32,50,50,52,44,51,54,57,49,46,57,54,32,76,50,50,52,44,51,54,57,49,46,57,54,32,90,34,32,105,100,61,34,97,99,116,105,118,105,116,121,45,91,35,57,56,53,93,34,62,60,47,112,97,116,104,62,10,
-32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::to_editor_svg = (const char*) resource_VASTWaveTableEditorComponent_to_editor_svg;
-const int VASTWaveTableEditorComponent::to_editor_svgSize = 1192;
-
-// JUCER_RESOURCE: load_svg, 907, "../../Resources/Icons/load.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_load_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,56,
-34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,48,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,
-47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,
-45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,
-105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,98,114,111,119,115,101,114,32,91,35,50,51,51,93,60,47,116,105,116,108,101,62,10,32,32,32,32,60,
-100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,32,32,60,103,32,
-105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,110,101,34,32,102,
-105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,105,101,119,34,
-32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,54,48,46,48,48,48,48,48,48,44,32,45,55,49,53,57,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,35,70,70,70,70,70,
-70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,48,48,48,48,48,48,
-44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,49,48,44,55,48,48,51,32,76,50,50,44,55,48,48,51,32,76,50,50,44,55,48,48,
-49,32,76,49,48,44,55,48,48,49,32,76,49,48,44,55,48,48,51,32,90,32,77,54,44,55,48,49,55,32,76,50,50,44,55,48,49,55,32,76,50,50,44,55,48,48,53,32,76,54,44,55,48,48,53,32,76,54,44,55,48,49,55,32,90,32,77,
-54,44,55,48,48,51,32,76,56,44,55,48,48,51,32,76,56,44,55,48,48,49,32,76,54,44,55,48,48,49,32,76,54,44,55,48,48,51,32,90,32,77,52,44,55,48,49,57,32,76,50,52,44,55,48,49,57,32,76,50,52,44,54,57,57,57,32,
-76,52,44,54,57,57,57,32,76,52,44,55,48,49,57,32,90,34,32,105,100,61,34,98,114,111,119,115,101,114,45,91,35,50,51,51,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,
-10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::load_svg = (const char*) resource_VASTWaveTableEditorComponent_load_svg;
-const int VASTWaveTableEditorComponent::load_svgSize = 907;
-
-// JUCER_RESOURCE: zero_find_svg, 1166, "../../Resources/Icons/zero_find.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_zero_find_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,
-45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,49,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,
-119,66,111,120,61,34,48,32,48,32,50,49,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,
-48,48,47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,
-33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,
-100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,115,101,97,114,99,104,95,108,101,102,116,32,91,35,49,53,48,52,93,60,47,116,105,116,108,101,
-62,10,32,32,32,32,60,100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,
-32,32,32,32,60,103,32,105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,
-111,110,101,34,32,102,105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,
-118,105,101,119,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,50,57,57,46,48,48,48,48,48,48,44,32,45,50,56,48,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,
-34,35,70,70,70,70,70,70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,
-46,48,48,48,48,48,48,44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,50,54,52,44,49,51,56,46,53,56,54,32,76,50,54,50,46,
-53,49,53,51,44,49,52,48,32,76,50,53,56,46,48,54,48,49,53,44,49,51,53,46,55,53,56,32,76,50,53,57,46,53,52,52,56,53,44,49,51,52,46,51,52,51,32,76,50,54,52,44,49,51,56,46,53,56,54,32,90,32,77,50,53,49,46,
-52,44,49,51,52,32,67,50,52,55,46,57,50,54,54,44,49,51,52,32,50,52,53,46,49,44,49,51,49,46,51,48,57,32,50,52,53,46,49,44,49,50,56,32,67,50,52,53,46,49,44,49,50,52,46,54,57,50,32,50,52,55,46,57,50,54,54,
-44,49,50,50,32,50,53,49,46,52,44,49,50,50,32,67,50,53,52,46,56,55,51,52,44,49,50,50,32,50,53,55,46,55,44,49,50,52,46,54,57,50,32,50,53,55,46,55,44,49,50,56,32,67,50,53,55,46,55,44,49,51,49,46,51,48,57,
-32,50,53,52,46,56,55,51,52,44,49,51,52,32,50,53,49,46,52,44,49,51,52,32,76,50,53,49,46,52,44,49,51,52,32,90,32,77,50,53,49,46,52,44,49,50,48,32,67,50,52,54,46,55,54,49,49,44,49,50,48,32,50,52,51,44,49,
-50,51,46,53,56,50,32,50,52,51,44,49,50,56,32,67,50,52,51,44,49,51,50,46,52,49,56,32,50,52,54,46,55,54,49,49,44,49,51,54,32,50,53,49,46,52,44,49,51,54,32,67,50,53,54,46,48,51,56,57,44,49,51,54,32,50,53,
-57,46,56,44,49,51,50,46,52,49,56,32,50,53,57,46,56,44,49,50,56,32,67,50,53,57,46,56,44,49,50,51,46,53,56,50,32,50,53,54,46,48,51,56,57,44,49,50,48,32,50,53,49,46,52,44,49,50,48,32,76,50,53,49,46,52,44,
-49,50,48,32,90,34,32,105,100,61,34,115,101,97,114,99,104,95,108,101,102,116,45,91,35,49,53,48,52,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,
-32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::zero_find_svg = (const char*) resource_VASTWaveTableEditorComponent_zero_find_svg;
-const int VASTWaveTableEditorComponent::zero_find_svgSize = 1166;
-
-// JUCER_RESOURCE: rampconnect_svg, 6750, "../../Resources/Icons/rampconnect.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_rampconnect_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,
-70,45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,33,45,45,32,67,114,101,97,116,101,100,32,119,105,116,104,32,73,110,107,115,99,97,112,101,32,40,104,116,116,112,58,47,47,
-119,119,119,46,105,110,107,115,99,97,112,101,46,111,114,103,47,41,32,45,45,62,10,10,60,115,118,103,10,32,32,32,120,109,108,110,115,58,100,99,61,34,104,116,116,112,58,47,47,112,117,114,108,46,111,114,103,
-47,100,99,47,101,108,101,109,101,110,116,115,47,49,46,49,47,34,10,32,32,32,120,109,108,110,115,58,99,99,61,34,104,116,116,112,58,47,47,99,114,101,97,116,105,118,101,99,111,109,109,111,110,115,46,111,114,
-103,47,110,115,35,34,10,32,32,32,120,109,108,110,115,58,114,100,102,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,48,50,47,50,50,45,114,100,102,45,115,121,110,116,
-97,120,45,110,115,35,34,10,32,32,32,120,109,108,110,115,58,115,118,103,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,
-115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,58,115,111,100,105,112,111,100,105,61,34,104,116,116,112,58,47,
-47,115,111,100,105,112,111,100,105,46,115,111,117,114,99,101,102,111,114,103,101,46,110,101,116,47,68,84,68,47,115,111,100,105,112,111,100,105,45,48,46,100,116,100,34,10,32,32,32,120,109,108,110,115,58,
-105,110,107,115,99,97,112,101,61,34,104,116,116,112,58,47,47,119,119,119,46,105,110,107,115,99,97,112,101,46,111,114,103,47,110,97,109,101,115,112,97,99,101,115,47,105,110,107,115,99,97,112,101,34,10,
-32,32,32,119,105,100,116,104,61,34,50,49,48,109,109,34,10,32,32,32,104,101,105,103,104,116,61,34,50,57,55,109,109,34,10,32,32,32,118,105,101,119,66,111,120,61,34,48,32,48,32,50,49,48,32,50,57,55,34,10,
-32,32,32,118,101,114,115,105,111,110,61,34,49,46,49,34,10,32,32,32,105,100,61,34,115,118,103,56,34,10,32,32,32,105,110,107,115,99,97,112,101,58,118,101,114,115,105,111,110,61,34,48,46,57,50,46,51,32,40,
-50,52,48,53,53,52,54,44,32,50,48,49,56,45,48,51,45,49,49,41,34,10,32,32,32,115,111,100,105,112,111,100,105,58,100,111,99,110,97,109,101,61,34,114,97,109,112,99,111,110,110,101,99,116,46,115,118,103,34,
-62,10,32,32,60,100,101,102,115,10,32,32,32,32,32,105,100,61,34,100,101,102,115,50,34,62,10,32,32,32,32,60,109,97,114,107,101,114,10,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,105,115,115,116,
-111,99,107,61,34,116,114,117,101,34,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,111,118,101,114,102,108,111,119,58,118,105,115,105,98,108,101,34,10,32,32,32,32,32,32,32,105,100,61,34,109,97,114,
-107,101,114,49,49,54,49,34,10,32,32,32,32,32,32,32,114,101,102,88,61,34,48,46,48,34,10,32,32,32,32,32,32,32,114,101,102,89,61,34,48,46,48,34,10,32,32,32,32,32,32,32,111,114,105,101,110,116,61,34,97,117,
-116,111,34,10,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,115,116,111,99,107,105,100,61,34,65,114,114,111,119,49,76,115,116,97,114,116,34,62,10,32,32,32,32,32,32,60,112,97,116,104,10,32,32,32,
-32,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,115,99,97,108,101,40,48,46,56,41,32,116,114,97,110,115,108,97,116,101,40,49,50,46,53,44,48,41,34,10,32,32,32,32,32,32,32,32,32,115,116,121,108,
-101,61,34,102,105,108,108,45,114,117,108,101,58,101,118,101,110,111,100,100,59,115,116,114,111,107,101,58,35,49,57,49,57,49,57,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,112,116,59,115,116,
-114,111,107,101,45,111,112,97,99,105,116,121,58,49,59,102,105,108,108,58,35,49,57,49,57,49,57,59,102,105,108,108,45,111,112,97,99,105,116,121,58,49,34,10,32,32,32,32,32,32,32,32,32,100,61,34,77,32,48,
-46,48,44,48,46,48,32,76,32,53,46,48,44,45,53,46,48,32,76,32,45,49,50,46,53,44,48,46,48,32,76,32,53,46,48,44,53,46,48,32,76,32,48,46,48,44,48,46,48,32,122,32,34,10,32,32,32,32,32,32,32,32,32,105,100,61,
-34,112,97,116,104,49,49,53,57,34,32,47,62,10,32,32,32,32,60,47,109,97,114,107,101,114,62,10,32,32,32,32,60,109,97,114,107,101,114,10,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,115,116,111,99,
-107,105,100,61,34,65,114,114,111,119,49,76,115,116,97,114,116,34,10,32,32,32,32,32,32,32,111,114,105,101,110,116,61,34,97,117,116,111,34,10,32,32,32,32,32,32,32,114,101,102,89,61,34,48,46,48,34,10,32,
-32,32,32,32,32,32,114,101,102,88,61,34,48,46,48,34,10,32,32,32,32,32,32,32,105,100,61,34,65,114,114,111,119,49,76,115,116,97,114,116,34,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,111,118,101,114,
-102,108,111,119,58,118,105,115,105,98,108,101,34,10,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,105,115,115,116,111,99,107,61,34,116,114,117,101,34,10,32,32,32,32,32,32,32,105,110,107,115,99,
-97,112,101,58,99,111,108,108,101,99,116,61,34,97,108,119,97,121,115,34,62,10,32,32,32,32,32,32,60,112,97,116,104,10,32,32,32,32,32,32,32,32,32,105,100,61,34,112,97,116,104,56,53,49,34,10,32,32,32,32,32,
-32,32,32,32,100,61,34,77,32,48,46,48,44,48,46,48,32,76,32,53,46,48,44,45,53,46,48,32,76,32,45,49,50,46,53,44,48,46,48,32,76,32,53,46,48,44,53,46,48,32,76,32,48,46,48,44,48,46,48,32,122,32,34,10,32,32,
-32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,45,114,117,108,101,58,101,118,101,110,111,100,100,59,115,116,114,111,107,101,58,35,49,57,49,57,49,57,59,115,116,114,111,107,101,45,119,105,
-100,116,104,58,49,112,116,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,59,102,105,108,108,58,35,49,57,49,57,49,57,59,102,105,108,108,45,111,112,97,99,105,116,121,58,49,34,10,32,32,32,
-32,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,115,99,97,108,101,40,48,46,56,41,32,116,114,97,110,115,108,97,116,101,40,49,50,46,53,44,48,41,34,32,47,62,10,32,32,32,32,60,47,109,97,114,107,
-101,114,62,10,32,32,32,32,60,102,105,108,116,101,114,10,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,108,108,101,99,116,61,34,97,108,119,97,121,115,34,10,32,32,32,32,32,32,32,115,116,121,
-108,101,61,34,99,111,108,111,114,45,105,110,116,101,114,112,111,108,97,116,105,111,110,45,102,105,108,116,101,114,115,58,115,82,71,66,34,10,32,32,32,32,32,32,32,105,100,61,34,102,105,108,116,101,114,49,
-50,53,55,34,10,32,32,32,32,32,32,32,120,61,34,45,49,46,49,52,56,51,57,50,56,34,10,32,32,32,32,32,32,32,119,105,100,116,104,61,34,51,46,50,57,54,55,56,53,54,34,10,32,32,32,32,32,32,32,121,61,34,45,49,46,
-51,51,52,54,50,50,51,34,10,32,32,32,32,32,32,32,104,101,105,103,104,116,61,34,51,46,54,54,57,50,52,52,55,34,62,10,32,32,32,32,32,32,60,102,101,71,97,117,115,115,105,97,110,66,108,117,114,10,32,32,32,32,
-32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,108,108,101,99,116,61,34,97,108,119,97,121,115,34,10,32,32,32,32,32,32,32,32,32,115,116,100,68,101,118,105,97,116,105,111,110,61,34,51,52,46,57,57,
-54,54,51,57,34,10,32,32,32,32,32,32,32,32,32,105,100,61,34,102,101,71,97,117,115,115,105,97,110,66,108,117,114,49,50,53,57,34,32,47,62,10,32,32,32,32,60,47,102,105,108,116,101,114,62,10,32,32,32,32,60,
-102,105,108,116,101,114,10,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,108,108,101,99,116,61,34,97,108,119,97,121,115,34,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,99,111,108,111,
-114,45,105,110,116,101,114,112,111,108,97,116,105,111,110,45,102,105,108,116,101,114,115,58,115,82,71,66,34,10,32,32,32,32,32,32,32,105,100,61,34,102,105,108,116,101,114,49,50,54,49,34,10,32,32,32,32,
-32,32,32,120,61,34,45,48,46,53,54,49,56,53,56,49,49,34,10,32,32,32,32,32,32,32,119,105,100,116,104,61,34,50,46,49,50,51,55,49,54,50,34,10,32,32,32,32,32,32,32,121,61,34,45,49,46,51,51,52,54,50,50,51,34,
-10,32,32,32,32,32,32,32,104,101,105,103,104,116,61,34,51,46,54,54,57,50,52,52,54,34,62,10,32,32,32,32,32,32,60,102,101,71,97,117,115,115,105,97,110,66,108,117,114,10,32,32,32,32,32,32,32,32,32,105,110,
-107,115,99,97,112,101,58,99,111,108,108,101,99,116,61,34,97,108,119,97,121,115,34,10,32,32,32,32,32,32,32,32,32,115,116,100,68,101,118,105,97,116,105,111,110,61,34,49,51,50,46,50,55,48,55,54,34,10,32,
-32,32,32,32,32,32,32,32,105,100,61,34,102,101,71,97,117,115,115,105,97,110,66,108,117,114,49,50,54,51,34,32,47,62,10,32,32,32,32,60,47,102,105,108,116,101,114,62,10,32,32,60,47,100,101,102,115,62,10,32,
-32,60,115,111,100,105,112,111,100,105,58,110,97,109,101,100,118,105,101,119,10,32,32,32,32,32,105,100,61,34,98,97,115,101,34,10,32,32,32,32,32,112,97,103,101,99,111,108,111,114,61,34,35,102,102,102,102,
-102,102,34,10,32,32,32,32,32,98,111,114,100,101,114,99,111,108,111,114,61,34,35,54,54,54,54,54,54,34,10,32,32,32,32,32,98,111,114,100,101,114,111,112,97,99,105,116,121,61,34,49,46,48,34,10,32,32,32,32,
-32,105,110,107,115,99,97,112,101,58,112,97,103,101,111,112,97,99,105,116,121,61,34,48,46,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,115,104,97,100,111,119,61,34,50,34,10,32,
-32,32,32,32,105,110,107,115,99,97,112,101,58,122,111,111,109,61,34,49,46,52,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,120,61,34,50,57,53,46,53,56,52,57,51,34,10,32,32,32,32,32,105,110,107,
-115,99,97,112,101,58,99,121,61,34,53,50,55,46,56,56,49,52,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,100,111,99,117,109,101,110,116,45,117,110,105,116,115,61,34,109,109,34,10,32,32,32,32,
-32,105,110,107,115,99,97,112,101,58,99,117,114,114,101,110,116,45,108,97,121,101,114,61,34,108,97,121,101,114,49,34,10,32,32,32,32,32,115,104,111,119,103,114,105,100,61,34,102,97,108,115,101,34,10,32,
-32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,119,105,100,116,104,61,34,51,56,52,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,104,101,105,
-103,104,116,61,34,50,48,53,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,120,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,
-111,119,45,121,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,109,97,120,105,109,105,122,101,100,61,34,49,34,32,47,62,10,32,32,60,109,101,116,97,100,97,
-116,97,10,32,32,32,32,32,105,100,61,34,109,101,116,97,100,97,116,97,53,34,62,10,32,32,32,32,60,114,100,102,58,82,68,70,62,10,32,32,32,32,32,32,60,99,99,58,87,111,114,107,10,32,32,32,32,32,32,32,32,32,
-114,100,102,58,97,98,111,117,116,61,34,34,62,10,32,32,32,32,32,32,32,32,60,100,99,58,102,111,114,109,97,116,62,105,109,97,103,101,47,115,118,103,43,120,109,108,60,47,100,99,58,102,111,114,109,97,116,62,
-10,32,32,32,32,32,32,32,32,60,100,99,58,116,121,112,101,10,32,32,32,32,32,32,32,32,32,32,32,114,100,102,58,114,101,115,111,117,114,99,101,61,34,104,116,116,112,58,47,47,112,117,114,108,46,111,114,103,
-47,100,99,47,100,99,109,105,116,121,112,101,47,83,116,105,108,108,73,109,97,103,101,34,32,47,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,105,116,108,101,62,60,47,100,99,58,116,105,116,108,101,62,10,
-32,32,32,32,32,32,60,47,99,99,58,87,111,114,107,62,10,32,32,32,32,60,47,114,100,102,58,82,68,70,62,10,32,32,60,47,109,101,116,97,100,97,116,97,62,10,32,32,60,103,10,32,32,32,32,32,105,110,107,115,99,97,
-112,101,58,108,97,98,101,108,61,34,69,98,101,110,101,32,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,103,114,111,117,112,109,111,100,101,61,34,108,97,121,101,114,34,10,32,32,32,32,32,105,100,
-61,34,108,97,121,101,114,49,34,62,10,32,32,32,32,60,112,97,116,104,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,110,111,110,101,59,115,116,114,111,107,101,58,35,49,57,49,57,49,
-57,59,115,116,114,111,107,101,45,119,105,100,116,104,58,48,46,48,49,48,48,49,53,55,53,59,115,116,114,111,107,101,45,108,105,110,101,99,97,112,58,98,117,116,116,59,115,116,114,111,107,101,45,108,105,110,
-101,106,111,105,110,58,109,105,116,101,114,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,116,114,111,
-107,101,45,100,97,115,104,97,114,114,97,121,58,48,46,48,49,48,48,49,53,55,53,44,32,48,46,48,49,48,48,49,53,55,53,48,48,48,48,48,48,48,48,48,59,115,116,114,111,107,101,45,100,97,115,104,111,102,102,115,
-101,116,58,48,46,49,48,48,49,53,55,53,59,109,97,114,107,101,114,45,115,116,97,114,116,58,117,114,108,40,35,65,114,114,111,119,49,76,115,116,97,114,116,41,59,102,105,108,116,101,114,58,117,114,108,40,35,
-102,105,108,116,101,114,49,50,54,49,41,34,10,32,32,32,32,32,32,32,100,61,34,77,32,52,54,50,46,56,53,55,52,50,32,52,53,48,46,51,55,54,57,53,32,76,32,54,49,52,46,50,56,53,49,54,32,52,53,48,46,51,55,54,57,
-53,32,76,32,52,54,50,46,56,53,55,52,50,32,52,53,48,46,51,55,54,57,53,32,122,32,77,32,52,57,46,50,56,53,49,53,54,32,54,56,56,46,50,51,52,51,56,32,76,32,49,56,54,46,52,50,55,55,51,32,54,56,56,46,50,51,52,
-51,56,32,76,32,52,57,46,50,56,53,49,53,54,32,54,56,56,46,50,51,52,51,56,32,122,32,34,10,32,32,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,115,99,97,108,101,40,48,46,50,54,52,53,56,51,51,51,
-41,34,10,32,32,32,32,32,32,32,105,100,61,34,112,97,116,104,56,49,53,34,32,47,62,10,32,32,32,32,60,112,97,116,104,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,110,111,110,101,59,
-115,116,114,111,107,101,58,35,49,57,49,57,49,57,59,115,116,114,111,107,101,45,119,105,100,116,104,58,48,59,115,116,114,111,107,101,45,108,105,110,101,99,97,112,58,98,117,116,116,59,115,116,114,111,107,
-101,45,108,105,110,101,106,111,105,110,58,109,105,116,101,114,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,
-59,115,116,114,111,107,101,45,100,97,115,104,97,114,114,97,121,58,48,44,32,48,59,115,116,114,111,107,101,45,100,97,115,104,111,102,102,115,101,116,58,48,59,109,97,114,107,101,114,45,115,116,97,114,116,
-58,117,114,108,40,35,109,97,114,107,101,114,49,49,54,49,41,59,102,105,108,116,101,114,58,117,114,108,40,35,102,105,108,116,101,114,49,50,53,55,41,34,10,32,32,32,32,32,32,32,100,61,34,109,32,52,57,46,51,
-50,53,54,55,44,49,56,50,46,48,57,53,51,52,32,99,32,55,51,46,49,51,56,54,56,44,45,54,50,46,57,51,51,49,49,32,55,51,46,49,51,56,54,56,44,45,54,50,46,57,51,51,49,49,32,55,51,46,49,51,56,54,56,44,45,54,50,
-46,57,51,51,49,49,34,10,32,32,32,32,32,32,32,105,100,61,34,112,97,116,104,56,51,54,34,10,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,
-117,114,101,61,34,48,34,32,47,62,10,32,32,32,32,60,112,97,116,104,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,99,111,108,111,114,58,35,48,48,48,48,48,48,59,102,111,110,116,45,115,116,121,108,101,
-58,110,111,114,109,97,108,59,102,111,110,116,45,118,97,114,105,97,110,116,58,110,111,114,109,97,108,59,102,111,110,116,45,119,101,105,103,104,116,58,110,111,114,109,97,108,59,102,111,110,116,45,115,116,
-114,101,116,99,104,58,110,111,114,109,97,108,59,102,111,110,116,45,115,105,122,101,58,109,101,100,105,117,109,59,108,105,110,101,45,104,101,105,103,104,116,58,110,111,114,109,97,108,59,102,111,110,116,
-45,102,97,109,105,108,121,58,115,97,110,115,45,115,101,114,105,102,59,102,111,110,116,45,118,97,114,105,97,110,116,45,108,105,103,97,116,117,114,101,115,58,110,111,114,109,97,108,59,102,111,110,116,45,
-118,97,114,105,97,110,116,45,112,111,115,105,116,105,111,110,58,110,111,114,109,97,108,59,102,111,110,116,45,118,97,114,105,97,110,116,45,99,97,112,115,58,110,111,114,109,97,108,59,102,111,110,116,45,
-118,97,114,105,97,110,116,45,110,117,109,101,114,105,99,58,110,111,114,109,97,108,59,102,111,110,116,45,118,97,114,105,97,110,116,45,97,108,116,101,114,110,97,116,101,115,58,110,111,114,109,97,108,59,
-102,111,110,116,45,102,101,97,116,117,114,101,45,115,101,116,116,105,110,103,115,58,110,111,114,109,97,108,59,116,101,120,116,45,105,110,100,101,110,116,58,48,59,116,101,120,116,45,97,108,105,103,110,
-58,115,116,97,114,116,59,116,101,120,116,45,100,101,99,111,114,97,116,105,111,110,58,110,111,110,101,59,116,101,120,116,45,100,101,99,111,114,97,116,105,111,110,45,108,105,110,101,58,110,111,110,101,59,
-116,101,120,116,45,100,101,99,111,114,97,116,105,111,110,45,115,116,121,108,101,58,115,111,108,105,100,59,116,101,120,116,45,100,101,99,111,114,97,116,105,111,110,45,99,111,108,111,114,58,35,48,48,48,
-48,48,48,59,108,101,116,116,101,114,45,115,112,97,99,105,110,103,58,110,111,114,109,97,108,59,119,111,114,100,45,115,112,97,99,105,110,103,58,110,111,114,109,97,108,59,116,101,120,116,45,116,114,97,110,
-115,102,111,114,109,58,110,111,110,101,59,119,114,105,116,105,110,103,45,109,111,100,101,58,108,114,45,116,98,59,100,105,114,101,99,116,105,111,110,58,108,116,114,59,116,101,120,116,45,111,114,105,101,
-110,116,97,116,105,111,110,58,109,105,120,101,100,59,100,111,109,105,110,97,110,116,45,98,97,115,101,108,105,110,101,58,97,117,116,111,59,98,97,115,101,108,105,110,101,45,115,104,105,102,116,58,98,97,
-115,101,108,105,110,101,59,116,101,120,116,45,97,110,99,104,111,114,58,115,116,97,114,116,59,119,104,105,116,101,45,115,112,97,99,101,58,110,111,114,109,97,108,59,115,104,97,112,101,45,112,97,100,100,
-105,110,103,58,48,59,99,108,105,112,45,114,117,108,101,58,110,111,110,122,101,114,111,59,100,105,115,112,108,97,121,58,105,110,108,105,110,101,59,111,118,101,114,102,108,111,119,58,118,105,115,105,98,
-108,101,59,118,105,115,105,98,105,108,105,116,121,58,118,105,115,105,98,108,101,59,111,112,97,99,105,116,121,58,49,59,105,115,111,108,97,116,105,111,110,58,97,117,116,111,59,109,105,120,45,98,108,101,
-110,100,45,109,111,100,101,58,110,111,114,109,97,108,59,99,111,108,111,114,45,105,110,116,101,114,112,111,108,97,116,105,111,110,58,115,82,71,66,59,99,111,108,111,114,45,105,110,116,101,114,112,111,108,
-97,116,105,111,110,45,102,105,108,116,101,114,115,58,108,105,110,101,97,114,82,71,66,59,115,111,108,105,100,45,99,111,108,111,114,58,35,48,48,48,48,48,48,59,115,111,108,105,100,45,111,112,97,99,105,116,
-121,58,49,59,118,101,99,116,111,114,45,101,102,102,101,99,116,58,110,111,110,101,59,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,49,59,102,105,108,108,
-45,114,117,108,101,58,110,111,110,122,101,114,111,59,115,116,114,111,107,101,58,110,111,110,101,59,115,116,114,111,107,101,45,119,105,100,116,104,58,48,46,50,54,52,53,56,51,51,50,112,120,59,115,116,114,
-111,107,101,45,108,105,110,101,99,97,112,58,98,117,116,116,59,115,116,114,111,107,101,45,108,105,110,101,106,111,105,110,58,109,105,116,101,114,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,
-109,105,116,58,52,59,115,116,114,111,107,101,45,100,97,115,104,97,114,114,97,121,58,110,111,110,101,59,115,116,114,111,107,101,45,100,97,115,104,111,102,102,115,101,116,58,48,59,115,116,114,111,107,101,
-45,111,112,97,99,105,116,121,58,49,59,99,111,108,111,114,45,114,101,110,100,101,114,105,110,103,58,97,117,116,111,59,105,109,97,103,101,45,114,101,110,100,101,114,105,110,103,58,97,117,116,111,59,115,
-104,97,112,101,45,114,101,110,100,101,114,105,110,103,58,97,117,116,111,59,116,101,120,116,45,114,101,110,100,101,114,105,110,103,58,97,117,116,111,59,101,110,97,98,108,101,45,98,97,99,107,103,114,111,
-117,110,100,58,97,99,99,117,109,117,108,97,116,101,34,10,32,32,32,32,32,32,32,100,61,34,109,32,49,54,54,46,53,55,50,50,55,44,55,54,46,54,55,49,56,55,53,32,99,32,45,49,52,46,53,48,52,57,44,49,46,53,54,
-57,50,54,49,32,45,50,57,46,56,57,49,50,50,44,45,49,46,54,49,54,50,49,50,32,45,52,52,46,51,55,53,44,49,46,52,57,54,48,57,52,32,45,51,46,51,57,53,50,51,44,49,46,51,56,52,55,52,32,45,49,46,55,57,54,52,57,
-44,53,46,56,55,52,51,54,49,32,45,51,46,51,52,51,55,53,44,55,46,57,55,54,53,54,50,32,45,52,46,53,56,52,49,54,44,49,46,51,54,49,56,54,53,32,45,55,46,49,56,57,57,44,54,46,55,51,48,55,53,53,32,45,55,46,48,
-52,50,57,55,44,49,48,46,56,50,50,50,54,54,32,45,55,46,57,52,51,53,44,52,46,51,54,53,52,49,51,32,45,49,50,46,57,53,48,50,56,55,44,49,50,46,50,55,50,50,57,51,32,45,49,57,46,52,54,54,56,44,49,56,46,51,49,
-56,51,54,51,32,45,48,46,48,56,55,54,53,44,55,46,56,50,54,54,51,32,49,49,46,51,49,56,50,56,44,49,48,46,49,54,51,51,50,32,49,53,46,48,55,48,51,49,44,51,46,55,54,57,53,51,32,53,46,48,56,52,44,45,54,46,48,
-49,48,48,53,32,49,49,46,54,56,51,57,56,44,45,49,48,46,56,49,49,57,50,32,49,53,46,52,49,48,49,54,44,45,49,55,46,57,48,56,50,49,32,45,50,46,54,56,50,48,56,44,45,48,46,55,55,49,48,57,32,50,46,54,53,55,51,
-52,44,45,50,46,48,57,49,55,50,53,32,51,46,50,51,48,52,55,44,45,51,46,54,57,49,52,48,50,32,51,46,52,54,49,53,57,44,45,52,46,48,51,56,54,53,52,32,55,46,55,48,51,53,54,44,45,56,46,54,54,52,56,52,57,32,49,
-51,46,54,49,57,49,51,44,45,55,46,50,55,52,53,52,54,32,57,46,51,53,49,54,50,44,48,46,52,57,55,55,51,56,32,49,56,46,55,56,49,57,56,44,48,46,48,51,55,56,55,32,50,56,46,49,50,54,57,54,44,48,46,51,49,55,53,
-49,53,32,53,46,57,54,56,50,57,44,48,46,48,49,54,32,56,46,53,49,57,55,52,44,45,55,46,57,55,48,55,50,50,32,51,46,56,56,50,56,49,44,45,49,49,46,54,48,51,53,49,54,32,45,49,46,51,53,56,55,49,44,45,49,46,51,
-50,53,52,51,56,32,45,51,46,50,48,50,57,53,44,45,50,46,49,55,55,56,49,54,32,45,53,46,49,49,49,51,50,44,45,50,46,50,50,50,54,53,54,32,122,32,77,32,56,51,46,49,49,49,51,50,56,44,49,50,55,46,53,54,50,53,32,
-99,32,45,56,46,57,52,56,56,57,53,44,50,46,51,52,54,56,57,32,45,49,51,46,50,56,54,55,56,44,49,50,46,48,48,55,51,57,32,45,50,48,46,51,54,51,50,56,49,44,49,55,46,50,56,55,49,49,32,48,46,50,48,51,53,51,50,
-44,56,46,51,56,48,52,51,32,49,50,46,56,49,51,49,54,49,44,49,48,46,49,55,55,57,52,32,49,54,46,48,54,52,52,53,51,44,50,46,56,55,54,57,53,32,52,46,57,53,56,53,54,51,44,45,53,46,49,48,53,48,56,32,49,48,46,
-48,57,52,50,50,53,44,45,49,48,46,48,57,53,51,50,32,49,53,46,48,54,50,53,44,45,49,53,46,50,49,52,56,52,32,45,52,46,53,49,49,49,48,55,44,48,46,48,51,54,49,32,45,54,46,52,56,52,50,51,52,44,45,52,46,56,50,
-57,49,55,32,45,49,48,46,55,54,51,54,55,50,44,45,52,46,57,52,57,50,50,32,122,32,109,32,45,51,48,46,49,57,57,50,49,57,44,51,49,46,50,57,56,56,51,32,99,32,45,56,46,52,55,57,51,51,54,44,49,46,51,57,49,54,
-49,32,45,49,49,46,49,57,52,51,48,53,44,49,52,46,51,56,52,51,53,32,45,50,48,46,56,48,52,54,49,51,44,49,50,46,51,50,53,55,51,32,45,56,46,55,49,51,52,49,56,44,45,48,46,49,48,48,57,52,32,45,49,55,46,52,54,
-53,57,56,55,44,45,48,46,53,49,57,54,32,45,50,54,46,49,52,50,54,53,50,50,44,48,46,53,50,57,55,52,32,45,52,46,56,48,50,54,57,51,57,44,54,46,52,52,52,54,56,32,50,46,57,48,50,53,55,49,57,44,49,53,46,50,53,
-52,54,55,32,49,48,46,48,50,53,51,57,48,50,44,49,50,46,56,54,51,50,56,32,49,48,46,55,56,50,55,48,50,44,45,49,46,55,48,51,55,57,32,50,52,46,52,54,51,53,56,44,51,46,56,48,54,57,55,32,51,50,46,57,52,51,51,
-54,44,45,53,46,53,56,50,48,51,32,53,46,48,57,57,56,56,54,44,45,52,46,56,48,56,53,50,32,49,48,46,50,54,56,56,57,49,44,45,57,46,54,56,56,51,57,32,49,51,46,57,49,48,49,53,54,44,45,49,53,46,55,53,32,45,51,
-46,56,55,53,52,48,57,44,45,48,46,51,48,53,54,57,32,45,54,46,48,49,52,54,55,50,44,45,52,46,53,49,49,48,54,32,45,57,46,57,51,49,54,52,49,44,45,52,46,51,56,54,55,50,32,122,34,10,32,32,32,32,32,32,32,105,
-100,61,34,112,97,116,104,49,50,54,53,34,10,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,34,48,34,32,47,62,10,32,32,60,
-47,103,62,10,60,47,115,118,103,62,10,0,0};
-
-const char* VASTWaveTableEditorComponent::rampconnect_svg = (const char*) resource_VASTWaveTableEditorComponent_rampconnect_svg;
-const int VASTWaveTableEditorComponent::rampconnect_svgSize = 6750;
-
-// JUCER_RESOURCE: apply_svg, 1969, "../../Resources/Icons/apply.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_apply_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,45,
-56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,48,112,120,34,32,104,101,105,103,104,116,61,34,49,55,112,120,34,32,118,105,101,119,
-66,111,120,61,34,48,32,48,32,50,48,32,49,55,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,
-47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,33,45,
-45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,
-105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,115,107,101,116,99,104,32,91,35,49,50,53,93,60,47,116,105,116,108,101,62,10,32,32,32,32,60,100,
-101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,32,32,60,103,32,105,
-100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,110,101,34,32,102,105,
-108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,105,101,119,34,32,116,
-114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,52,50,48,46,48,48,48,48,48,48,44,32,45,55,54,48,49,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,35,70,70,70,70,70,70,
-34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,48,48,48,48,48,48,44,
-32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,51,54,56,46,50,51,56,51,50,53,44,55,52,52,51,46,51,52,57,54,57,32,76,51,54,
-57,46,51,57,57,51,50,53,44,55,52,52,54,46,49,54,51,57,55,32,76,51,54,54,46,55,51,51,51,50,53,44,55,52,52,54,46,49,54,51,57,55,32,76,51,54,56,46,50,51,56,51,50,53,44,55,52,52,51,46,51,52,57,54,57,32,90,
-32,77,51,55,55,46,53,56,52,51,50,53,44,55,52,52,56,46,50,50,52,50,32,76,51,56,48,46,53,55,55,51,50,53,44,55,52,52,56,46,50,50,52,50,32,76,51,55,53,46,48,57,56,51,50,53,44,55,52,53,52,46,50,52,56,51,50,
-32,76,51,55,55,46,53,56,52,51,50,53,44,55,52,52,56,46,50,50,52,50,32,90,32,77,51,55,50,46,55,52,49,51,50,53,44,55,52,53,52,46,50,54,50,55,52,32,76,51,54,55,46,49,48,48,51,50,53,44,55,52,52,56,46,50,50,
-52,50,32,76,51,55,48,46,50,52,57,51,50,53,44,55,52,52,56,46,50,50,52,50,32,76,51,55,50,46,55,52,49,51,50,53,44,55,52,53,52,46,50,54,50,55,52,32,90,32,77,51,55,49,46,53,54,56,51,50,53,44,55,52,52,54,46,
-49,54,51,57,55,32,76,51,55,48,46,50,57,51,51,50,53,44,55,52,52,51,46,48,55,51,54,50,32,76,51,55,55,46,53,52,48,51,50,53,44,55,52,52,51,46,48,55,51,54,50,32,76,51,55,54,46,50,54,53,51,50,53,44,55,52,52,
-54,46,49,54,51,57,55,32,76,51,55,49,46,53,54,56,51,50,53,44,55,52,52,54,46,49,54,51,57,55,32,90,32,77,51,55,53,46,52,49,53,51,50,53,44,55,52,52,56,46,50,50,52,50,32,76,51,55,51,46,57,49,55,51,50,53,44,
-55,52,53,49,46,56,53,53,51,54,32,76,51,55,50,46,52,49,56,51,50,53,44,55,52,52,56,46,50,50,52,50,32,76,51,55,53,46,52,49,53,51,50,53,44,55,52,52,56,46,50,50,52,50,32,90,32,77,51,56,49,46,50,54,48,51,50,
-53,44,55,52,52,54,46,49,54,51,57,55,32,76,51,55,56,46,52,51,52,51,50,53,44,55,52,52,54,46,49,54,51,57,55,32,76,51,55,57,46,54,49,49,51,50,53,44,55,52,52,51,46,51,49,48,53,53,32,76,51,56,49,46,50,54,48,
-51,50,53,44,55,52,52,54,46,49,54,51,57,55,32,90,32,77,51,56,51,46,55,56,55,51,50,53,44,55,52,52,54,46,52,51,53,57,50,32,76,51,56,48,46,57,51,51,51,50,53,44,55,52,52,49,46,50,54,55,56,51,32,67,51,56,48,
-46,56,49,55,51,50,53,44,55,52,52,49,46,48,56,54,53,51,32,51,56,48,46,54,54,49,51,50,53,44,55,52,52,49,32,51,56,48,46,52,56,50,51,50,53,44,55,52,52,49,32,67,51,56,48,46,50,57,51,51,50,53,44,55,52,52,49,
-32,51,56,48,46,48,55,55,51,50,53,44,55,52,52,49,46,48,49,51,51,57,32,51,55,57,46,56,53,51,51,50,53,44,55,52,52,49,46,48,49,51,51,57,32,76,51,54,56,46,49,56,56,51,50,53,44,55,52,52,49,46,48,49,51,51,57,
-32,67,51,54,55,46,57,54,55,51,50,53,44,55,52,52,49,46,48,49,51,51,57,32,51,54,55,46,55,53,52,51,50,53,44,55,52,52,49,46,48,48,53,49,53,32,51,54,55,46,53,54,55,51,50,53,44,55,52,52,49,46,48,48,53,49,53,
-32,67,51,54,55,46,51,55,55,51,50,53,44,55,52,52,49,46,48,48,53,49,53,32,51,54,55,46,50,49,51,51,50,53,44,55,52,52,49,46,48,55,51,49,52,32,51,54,55,46,48,57,52,51,50,53,44,55,52,52,49,46,50,54,55,56,51,
-32,76,51,54,52,46,49,57,56,51,50,53,44,55,52,52,54,46,55,53,50,49,55,32,67,51,54,51,46,56,57,50,51,50,53,44,55,52,52,55,46,50,53,51,56,51,32,51,54,51,46,57,52,52,51,50,53,44,55,52,52,55,46,56,51,51,55,
-57,32,51,54,52,46,51,50,55,51,50,53,44,55,52,52,56,46,50,55,53,55,49,32,76,51,55,51,46,48,50,49,51,50,53,44,55,52,53,55,46,53,53,52,57,57,32,67,51,55,51,46,50,55,55,51,50,53,44,55,52,53,55,46,56,53,49,
-54,54,32,51,55,51,46,54,51,48,51,50,53,44,55,52,53,56,32,51,55,51,46,57,56,51,51,50,53,44,55,52,53,56,32,67,51,55,52,46,51,52,50,51,50,53,44,55,52,53,56,32,51,55,52,46,55,48,49,51,50,53,44,55,52,53,55,
-46,56,52,56,53,55,32,51,55,52,46,57,53,57,51,50,53,44,55,52,53,55,46,53,52,51,54,54,32,76,51,56,51,46,54,56,49,51,50,53,44,55,52,52,56,46,48,49,53,48,57,32,67,51,56,52,46,48,54,51,51,50,53,44,55,52,52,
-55,46,53,54,51,57,32,51,56,52,46,49,48,54,51,50,53,44,55,52,52,54,46,57,51,52,53,32,51,56,51,46,55,56,55,51,50,53,44,55,52,52,54,46,52,51,53,57,50,32,76,51,56,51,46,55,56,55,51,50,53,44,55,52,52,54,46,
-52,51,53,57,50,32,90,34,32,105,100,61,34,115,107,101,116,99,104,45,91,35,49,50,53,93,34,62,60,47,112,97,116,104,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,
-103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::apply_svg = (const char*) resource_VASTWaveTableEditorComponent_apply_svg;
-const int VASTWaveTableEditorComponent::apply_svgSize = 1969;
-
-// JUCER_RESOURCE: generate_svg, 1044, "../../Resources/Icons/generate.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_generate_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,
-45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,48,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,105,101,
-119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,
-48,48,47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,32,60,
-33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,
-100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,119,97,110,100,32,91,35,55,50,49,93,60,47,116,105,116,108,101,62,10,32,32,32,32,60,100,101,
-115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,60,47,100,101,102,115,62,10,32,32,32,32,60,103,32,105,100,
-61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,32,102,105,108,108,61,34,110,111,110,101,34,32,102,105,108,
-108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,45,68,97,114,107,45,80,114,101,118,105,101,119,34,32,116,114,
-97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,51,52,48,46,48,48,48,48,48,48,44,32,45,52,57,57,57,46,48,48,48,48,48,48,41,34,32,102,105,108,108,61,34,35,70,70,70,70,70,70,34,
-62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,46,48,48,48,48,48,48,44,32,
-49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,111,108,121,103,111,110,32,105,100,61,34,119,97,110,100,45,91,35,55,50,49,93,34,32,112,111,105,110,116,
-115,61,34,51,48,52,32,52,56,52,51,32,51,48,49,46,52,54,55,32,52,56,52,51,32,51,48,51,46,50,57,54,32,52,56,52,49,46,49,55,50,32,51,48,49,46,56,53,53,32,52,56,51,57,46,55,53,55,32,51,48,48,32,52,56,52,49,
-46,53,56,54,32,51,48,48,32,52,56,51,57,32,50,57,56,32,52,56,51,57,32,50,57,56,32,52,56,52,49,46,53,56,54,32,50,57,54,46,49,57,56,32,52,56,51,57,46,55,53,55,32,50,57,52,46,55,57,55,32,52,56,52,49,46,49,
-55,50,32,50,57,54,46,54,51,57,32,52,56,52,51,32,50,57,52,32,52,56,52,51,32,50,57,52,32,52,56,52,53,32,50,57,54,46,54,51,57,32,52,56,52,53,32,50,56,52,32,52,56,53,55,46,54,51,57,32,50,56,53,46,51,56,56,
-32,52,56,53,57,46,48,53,51,32,50,57,56,32,52,56,52,54,46,52,49,52,32,50,57,56,32,52,56,52,57,32,51,48,48,32,52,56,52,57,32,51,48,48,32,52,56,52,54,46,52,49,52,32,51,48,49,46,56,53,53,32,52,56,52,56,46,
-50,52,51,32,51,48,51,46,50,56,50,32,52,56,52,54,46,56,50,56,32,51,48,49,46,52,54,55,32,52,56,52,53,32,51,48,52,32,52,56,52,53,34,62,60,47,112,111,108,121,103,111,110,62,10,32,32,32,32,32,32,32,32,32,32,
-32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::generate_svg = (const char*) resource_VASTWaveTableEditorComponent_generate_svg;
-const int VASTWaveTableEditorComponent::generate_svgSize = 1044;
-
-// JUCER_RESOURCE: waves_square_svg, 3000, "../../Resources/Icons/waves_square.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_waves_square_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,
-70,45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,10,32,32,32,120,109,108,110,115,58,100,99,61,34,104,116,116,112,58,47,47,112,117,114,108,46,111,114,103,47,
-100,99,47,101,108,101,109,101,110,116,115,47,49,46,49,47,34,10,32,32,32,120,109,108,110,115,58,99,99,61,34,104,116,116,112,58,47,47,99,114,101,97,116,105,118,101,99,111,109,109,111,110,115,46,111,114,
-103,47,110,115,35,34,10,32,32,32,120,109,108,110,115,58,114,100,102,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,48,50,47,50,50,45,114,100,102,45,115,121,110,116,
-97,120,45,110,115,35,34,10,32,32,32,120,109,108,110,115,58,115,118,103,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,
-115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,58,115,111,100,105,112,111,100,105,61,34,104,116,116,112,58,47,
-47,115,111,100,105,112,111,100,105,46,115,111,117,114,99,101,102,111,114,103,101,46,110,101,116,47,68,84,68,47,115,111,100,105,112,111,100,105,45,48,46,100,116,100,34,10,32,32,32,120,109,108,110,115,58,
-105,110,107,115,99,97,112,101,61,34,104,116,116,112,58,47,47,119,119,119,46,105,110,107,115,99,97,112,101,46,111,114,103,47,110,97,109,101,115,112,97,99,101,115,47,105,110,107,115,99,97,112,101,34,10,
-32,32,32,119,105,100,116,104,61,34,50,48,112,120,34,10,32,32,32,104,101,105,103,104,116,61,34,50,48,112,120,34,10,32,32,32,118,105,101,119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,10,32,32,32,118,
-101,114,115,105,111,110,61,34,49,46,49,34,10,32,32,32,105,100,61,34,115,118,103,49,50,34,10,32,32,32,115,111,100,105,112,111,100,105,58,100,111,99,110,97,109,101,61,34,119,97,118,101,115,95,115,113,117,
-97,114,101,46,115,118,103,34,10,32,32,32,105,110,107,115,99,97,112,101,58,118,101,114,115,105,111,110,61,34,48,46,57,50,46,51,32,40,50,52,48,53,53,52,54,44,32,50,48,49,56,45,48,51,45,49,49,41,34,62,10,
-32,32,60,109,101,116,97,100,97,116,97,10,32,32,32,32,32,105,100,61,34,109,101,116,97,100,97,116,97,49,54,34,62,10,32,32,32,32,60,114,100,102,58,82,68,70,62,10,32,32,32,32,32,32,60,99,99,58,87,111,114,
-107,10,32,32,32,32,32,32,32,32,32,114,100,102,58,97,98,111,117,116,61,34,34,62,10,32,32,32,32,32,32,32,32,60,100,99,58,102,111,114,109,97,116,62,105,109,97,103,101,47,115,118,103,43,120,109,108,60,47,
-100,99,58,102,111,114,109,97,116,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,121,112,101,10,32,32,32,32,32,32,32,32,32,32,32,114,100,102,58,114,101,115,111,117,114,99,101,61,34,104,116,116,112,58,47,
-47,112,117,114,108,46,111,114,103,47,100,99,47,100,99,109,105,116,121,112,101,47,83,116,105,108,108,73,109,97,103,101,34,32,47,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,105,116,108,101,62,115,116,
-97,116,115,32,91,35,49,49,57,48,93,60,47,100,99,58,116,105,116,108,101,62,10,32,32,32,32,32,32,60,47,99,99,58,87,111,114,107,62,10,32,32,32,32,60,47,114,100,102,58,82,68,70,62,10,32,32,60,47,109,101,116,
-97,100,97,116,97,62,10,32,32,60,115,111,100,105,112,111,100,105,58,110,97,109,101,100,118,105,101,119,10,32,32,32,32,32,112,97,103,101,99,111,108,111,114,61,34,35,57,53,57,53,57,53,34,10,32,32,32,32,32,
-98,111,114,100,101,114,99,111,108,111,114,61,34,35,54,54,54,54,54,54,34,10,32,32,32,32,32,98,111,114,100,101,114,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,111,98,106,101,99,116,116,111,108,
-101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,114,105,100,116,111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,117,105,100,101,116,111,108,101,114,97,110,99,101,61,34,49,
-48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,115,104,97,100,111,119,61,
-34,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,119,105,100,116,104,61,34,51,56,52,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,
-45,104,101,105,103,104,116,61,34,50,48,53,48,34,10,32,32,32,32,32,105,100,61,34,110,97,109,101,100,118,105,101,119,49,52,34,10,32,32,32,32,32,115,104,111,119,103,114,105,100,61,34,102,97,108,115,101,34,
-10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,122,111,111,109,61,34,52,55,46,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,120,61,34,54,46,56,48,56,53,52,56,34,10,32,32,32,32,32,105,
-110,107,115,99,97,112,101,58,99,121,61,34,54,46,52,53,57,53,57,56,51,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,120,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,
-115,99,97,112,101,58,119,105,110,100,111,119,45,121,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,109,97,120,105,109,105,122,101,100,61,34,49,34,10,32,
-32,32,32,32,105,110,107,115,99,97,112,101,58,99,117,114,114,101,110,116,45,108,97,121,101,114,61,34,115,118,103,49,50,34,32,47,62,10,32,32,60,33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,
-101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,
-45,45,62,10,32,32,60,116,105,116,108,101,10,32,32,32,32,32,105,100,61,34,116,105,116,108,101,50,34,62,115,116,97,116,115,32,91,35,49,49,57,48,93,60,47,116,105,116,108,101,62,10,32,32,60,100,101,115,99,
-10,32,32,32,32,32,105,100,61,34,100,101,115,99,52,34,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,60,100,101,102,115,10,32,32,32,32,32,105,
-100,61,34,100,101,102,115,54,34,32,47,62,10,32,32,60,103,10,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,52,48,44,45,50,56,51,57,41,34,10,32,32,32,
-32,32,105,100,61,34,68,114,105,98,98,98,108,101,45,76,105,103,104,116,45,80,114,101,118,105,101,119,34,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,
-105,108,108,45,114,117,108,101,58,101,118,101,110,111,100,100,59,115,116,114,111,107,101,58,110,111,110,101,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,59,102,105,108,108,45,111,112,97,99,
-105,116,121,58,48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,60,103,10,32,32,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,44,49,54,48,41,34,10,
-32,32,32,32,32,32,32,105,100,61,34,105,99,111,110,115,34,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,
-58,48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,32,32,60,112,97,116,104,10,32,32,32,32,32,32,32,32,32,115,111,100,105,112,111,100,105,58,110,111,100,101,116,121,112,101,115,61,34,99,99,99,99,99,
-99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,34,10,32,32,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,
-34,48,34,10,32,32,32,32,32,32,32,32,32,105,100,61,34,115,116,97,116,115,45,91,35,49,49,57,48,93,34,10,32,32,32,32,32,32,32,32,32,100,61,34,109,32,49,48,50,44,50,54,56,56,32,118,32,50,32,72,32,56,54,32,
-99,32,45,49,46,49,53,54,44,45,49,46,57,55,49,32,48,46,50,48,54,44,48,46,51,53,32,48,44,48,32,118,32,48,32,48,32,48,32,45,50,32,45,55,32,104,32,49,54,32,122,32,109,32,48,44,57,32,72,32,56,54,32,118,32,
-45,55,32,48,32,48,32,99,32,50,46,55,50,51,44,52,46,54,53,52,32,45,49,46,50,57,52,44,45,50,46,50,50,50,32,48,44,48,32,104,32,49,54,32,118,32,48,32,122,32,109,32,45,49,56,44,50,32,104,32,50,48,32,118,32,
-45,50,48,32,72,32,56,52,32,90,34,10,32,32,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,46,57,57,55,
-50,56,57,57,54,34,32,47,62,10,32,32,32,32,60,47,103,62,10,32,32,60,47,103,62,10,32,32,60,112,97,116,104,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,110,111,110,101,59,115,116,114,111,
-107,101,58,35,102,102,102,102,102,102,59,115,116,114,111,107,101,45,119,105,100,116,104,58,50,46,48,57,57,57,57,57,57,59,115,116,114,111,107,101,45,108,105,110,101,99,97,112,58,98,117,116,116,59,115,116,
-114,111,107,101,45,108,105,110,101,106,111,105,110,58,109,105,116,101,114,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,116,114,111,107,101,45,100,97,115,104,97,114,
-114,97,121,58,110,111,110,101,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,48,46,57,50,57,53,51,57,51,50,34,10,32,32,32,32,32,100,61,34,109,32,50,46,50,50,52,53,55,54,51,44,54,46,49,50,50,
-56,56,49,52,32,99,32,55,46,54,48,53,57,51,50,50,44,48,32,55,46,54,50,55,49,49,56,54,44,48,32,55,46,54,50,55,49,49,56,54,44,48,32,48,44,55,46,50,56,56,49,51,53,54,32,48,44,55,46,51,48,57,51,50,49,54,32,
-48,44,55,46,51,48,57,51,50,49,54,34,10,32,32,32,32,32,105,100,61,34,112,97,116,104,49,51,56,56,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,
-97,116,117,114,101,61,34,48,34,32,47,62,10,32,32,60,112,97,116,104,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,110,111,110,101,59,115,116,114,111,107,101,58,35,102,102,102,102,102,102,
-59,115,116,114,111,107,101,45,119,105,100,116,104,58,50,46,48,57,57,57,57,57,57,59,115,116,114,111,107,101,45,108,105,110,101,99,97,112,58,98,117,116,116,59,115,116,114,111,107,101,45,108,105,110,101,
-106,111,105,110,58,109,105,116,101,114,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,116,114,111,107,101,45,100,97,115,104,97,114,114,97,121,58,110,111,110,101,59,
-115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,34,10,32,32,32,32,32,100,61,34,109,32,56,46,56,48,57,55,48,51,50,44,49,51,46,52,51,50,50,48,52,32,99,32,56,46,57,54,53,55,49,56,56,44,48,32,56,
-46,57,54,53,55,49,56,56,44,48,32,56,46,57,54,53,55,49,56,56,44,48,34,10,32,32,32,32,32,105,100,61,34,112,97,116,104,49,51,57,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,
-99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,34,48,34,32,47,62,10,60,47,115,118,103,62,10,0,0};
-
-const char* VASTWaveTableEditorComponent::waves_square_svg = (const char*) resource_VASTWaveTableEditorComponent_waves_square_svg;
-const int VASTWaveTableEditorComponent::waves_square_svgSize = 3000;
-
-// JUCER_RESOURCE: waves_sine_svg, 2805, "../../Resources/Icons/waves_sine.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_waves_sine_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,
-45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,10,32,32,32,120,109,108,110,115,58,100,99,61,34,104,116,116,112,58,47,47,112,117,114,108,46,111,114,103,47,100,
-99,47,101,108,101,109,101,110,116,115,47,49,46,49,47,34,10,32,32,32,120,109,108,110,115,58,99,99,61,34,104,116,116,112,58,47,47,99,114,101,97,116,105,118,101,99,111,109,109,111,110,115,46,111,114,103,
-47,110,115,35,34,10,32,32,32,120,109,108,110,115,58,114,100,102,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,48,50,47,50,50,45,114,100,102,45,115,121,110,116,97,
-120,45,110,115,35,34,10,32,32,32,120,109,108,110,115,58,115,118,103,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,
-61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,58,115,111,100,105,112,111,100,105,61,34,104,116,116,112,58,47,47,115,
-111,100,105,112,111,100,105,46,115,111,117,114,99,101,102,111,114,103,101,46,110,101,116,47,68,84,68,47,115,111,100,105,112,111,100,105,45,48,46,100,116,100,34,10,32,32,32,120,109,108,110,115,58,105,110,
-107,115,99,97,112,101,61,34,104,116,116,112,58,47,47,119,119,119,46,105,110,107,115,99,97,112,101,46,111,114,103,47,110,97,109,101,115,112,97,99,101,115,47,105,110,107,115,99,97,112,101,34,10,32,32,32,
-119,105,100,116,104,61,34,50,48,112,120,34,10,32,32,32,104,101,105,103,104,116,61,34,50,48,112,120,34,10,32,32,32,118,105,101,119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,10,32,32,32,118,101,114,
-115,105,111,110,61,34,49,46,49,34,10,32,32,32,105,100,61,34,115,118,103,49,50,34,10,32,32,32,115,111,100,105,112,111,100,105,58,100,111,99,110,97,109,101,61,34,119,97,118,101,115,95,115,105,110,101,46,
-115,118,103,34,10,32,32,32,105,110,107,115,99,97,112,101,58,118,101,114,115,105,111,110,61,34,48,46,57,50,46,51,32,40,50,52,48,53,53,52,54,44,32,50,48,49,56,45,48,51,45,49,49,41,34,62,10,32,32,60,109,
-101,116,97,100,97,116,97,10,32,32,32,32,32,105,100,61,34,109,101,116,97,100,97,116,97,49,54,34,62,10,32,32,32,32,60,114,100,102,58,82,68,70,62,10,32,32,32,32,32,32,60,99,99,58,87,111,114,107,10,32,32,
-32,32,32,32,32,32,32,114,100,102,58,97,98,111,117,116,61,34,34,62,10,32,32,32,32,32,32,32,32,60,100,99,58,102,111,114,109,97,116,62,105,109,97,103,101,47,115,118,103,43,120,109,108,60,47,100,99,58,102,
-111,114,109,97,116,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,121,112,101,10,32,32,32,32,32,32,32,32,32,32,32,114,100,102,58,114,101,115,111,117,114,99,101,61,34,104,116,116,112,58,47,47,112,117,114,
-108,46,111,114,103,47,100,99,47,100,99,109,105,116,121,112,101,47,83,116,105,108,108,73,109,97,103,101,34,32,47,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,105,116,108,101,62,115,116,97,116,115,32,
-91,35,49,49,57,48,93,60,47,100,99,58,116,105,116,108,101,62,10,32,32,32,32,32,32,60,47,99,99,58,87,111,114,107,62,10,32,32,32,32,60,47,114,100,102,58,82,68,70,62,10,32,32,60,47,109,101,116,97,100,97,116,
-97,62,10,32,32,60,115,111,100,105,112,111,100,105,58,110,97,109,101,100,118,105,101,119,10,32,32,32,32,32,112,97,103,101,99,111,108,111,114,61,34,35,57,53,57,53,57,53,34,10,32,32,32,32,32,98,111,114,100,
-101,114,99,111,108,111,114,61,34,35,54,54,54,54,54,54,34,10,32,32,32,32,32,98,111,114,100,101,114,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,111,98,106,101,99,116,116,111,108,101,114,97,110,
-99,101,61,34,49,48,34,10,32,32,32,32,32,103,114,105,100,116,111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,117,105,100,101,116,111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,
-32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,115,104,97,100,111,119,61,34,50,34,10,32,
-32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,119,105,100,116,104,61,34,51,56,52,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,104,101,105,
-103,104,116,61,34,50,48,53,48,34,10,32,32,32,32,32,105,100,61,34,110,97,109,101,100,118,105,101,119,49,52,34,10,32,32,32,32,32,115,104,111,119,103,114,105,100,61,34,102,97,108,115,101,34,10,32,32,32,32,
-32,105,110,107,115,99,97,112,101,58,122,111,111,109,61,34,52,55,46,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,120,61,34,49,46,52,51,55,55,56,53,51,34,10,32,32,32,32,32,105,110,107,115,
-99,97,112,101,58,99,121,61,34,54,46,52,53,57,53,57,56,51,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,120,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,
-112,101,58,119,105,110,100,111,119,45,121,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,109,97,120,105,109,105,122,101,100,61,34,49,34,10,32,32,32,32,
-32,105,110,107,115,99,97,112,101,58,99,117,114,114,101,110,116,45,108,97,121,101,114,61,34,115,118,103,49,50,34,32,47,62,10,32,32,60,33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,
-99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,
-62,10,32,32,60,116,105,116,108,101,10,32,32,32,32,32,105,100,61,34,116,105,116,108,101,50,34,62,115,116,97,116,115,32,91,35,49,49,57,48,93,60,47,116,105,116,108,101,62,10,32,32,60,100,101,115,99,10,32,
-32,32,32,32,105,100,61,34,100,101,115,99,52,34,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,60,100,101,102,115,10,32,32,32,32,32,105,100,
-61,34,100,101,102,115,54,34,32,47,62,10,32,32,60,103,10,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,52,48,44,45,50,56,51,57,41,34,10,32,32,32,32,
-32,105,100,61,34,68,114,105,98,98,98,108,101,45,76,105,103,104,116,45,80,114,101,118,105,101,119,34,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,
-108,108,45,114,117,108,101,58,101,118,101,110,111,100,100,59,115,116,114,111,107,101,58,110,111,110,101,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,59,102,105,108,108,45,111,112,97,99,105,
-116,121,58,48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,60,103,10,32,32,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,44,49,54,48,41,34,10,32,
-32,32,32,32,32,32,105,100,61,34,105,99,111,110,115,34,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,
-48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,32,32,60,112,97,116,104,10,32,32,32,32,32,32,32,32,32,115,111,100,105,112,111,100,105,58,110,111,100,101,116,121,112,101,115,61,34,99,99,99,99,99,99,
-99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,34,10,32,32,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,34,
-48,34,10,32,32,32,32,32,32,32,32,32,105,100,61,34,115,116,97,116,115,45,91,35,49,49,57,48,93,34,10,32,32,32,32,32,32,32,32,32,100,61,34,109,32,49,48,50,44,50,54,56,56,32,118,32,50,32,72,32,56,54,32,99,
-32,45,49,46,49,53,54,44,45,49,46,57,55,49,32,48,46,50,48,54,44,48,46,51,53,32,48,44,48,32,118,32,48,32,48,32,48,32,45,50,32,45,55,32,104,32,49,54,32,122,32,109,32,48,44,57,32,72,32,56,54,32,118,32,45,
-55,32,48,32,48,32,99,32,50,46,55,50,51,44,52,46,54,53,52,32,45,49,46,50,57,52,44,45,50,46,50,50,50,32,48,44,48,32,104,32,49,54,32,118,32,48,32,122,32,109,32,45,49,56,44,50,32,104,32,50,48,32,118,32,45,
-50,48,32,72,32,56,52,32,90,34,10,32,32,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,46,57,57,55,50,
-56,57,57,54,34,32,47,62,10,32,32,32,32,60,47,103,62,10,32,32,60,47,103,62,10,32,32,60,112,97,116,104,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,110,111,110,101,59,115,116,114,111,107,
-101,58,35,102,98,102,98,102,98,59,115,116,114,111,107,101,45,119,105,100,116,104,58,50,59,115,116,114,111,107,101,45,108,105,110,101,99,97,112,58,114,111,117,110,100,59,115,116,114,111,107,101,45,108,
-105,110,101,106,111,105,110,58,114,111,117,110,100,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,116,
-114,111,107,101,45,100,97,115,104,97,114,114,97,121,58,110,111,110,101,34,10,32,32,32,32,32,100,61,34,109,32,51,46,55,55,49,49,56,54,52,44,49,48,46,49,50,55,49,49,57,32,99,32,48,44,48,32,50,46,53,44,45,
-56,46,49,51,53,53,57,51,54,32,52,46,49,57,52,57,49,53,51,44,45,52,46,48,54,55,55,57,55,32,49,46,54,57,52,57,49,53,50,44,52,46,48,54,55,55,57,55,32,49,46,55,51,55,50,56,56,49,44,52,46,49,49,48,49,55,32,
-49,46,55,51,55,50,56,56,49,44,52,46,49,49,48,49,55,32,48,44,48,32,51,46,48,50,57,54,54,49,50,44,56,46,50,54,50,55,49,49,32,52,46,55,48,51,51,57,48,50,44,52,46,49,51,49,51,53,53,32,49,46,54,55,51,55,50,
-56,44,45,52,46,49,51,49,51,53,53,32,49,46,54,55,51,55,50,56,44,45,52,46,49,51,49,51,53,53,32,49,46,54,55,51,55,50,56,44,45,52,46,49,51,49,51,53,53,34,10,32,32,32,32,32,105,100,61,34,112,97,116,104,50,
-48,48,53,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,34,48,34,32,47,62,10,60,47,115,118,103,62,10,0,0};
-
-const char* VASTWaveTableEditorComponent::waves_sine_svg = (const char*) resource_VASTWaveTableEditorComponent_waves_sine_svg;
-const int VASTWaveTableEditorComponent::waves_sine_svgSize = 2805;
-
-// JUCER_RESOURCE: waves_triangle_svg, 2693, "../../Resources/Icons/waves_triangle.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_waves_triangle_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,
-84,70,45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,10,32,32,32,120,109,108,110,115,58,100,99,61,34,104,116,116,112,58,47,47,112,117,114,108,46,111,114,103,
-47,100,99,47,101,108,101,109,101,110,116,115,47,49,46,49,47,34,10,32,32,32,120,109,108,110,115,58,99,99,61,34,104,116,116,112,58,47,47,99,114,101,97,116,105,118,101,99,111,109,109,111,110,115,46,111,114,
-103,47,110,115,35,34,10,32,32,32,120,109,108,110,115,58,114,100,102,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,48,50,47,50,50,45,114,100,102,45,115,121,110,116,
-97,120,45,110,115,35,34,10,32,32,32,120,109,108,110,115,58,115,118,103,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,
-115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,58,115,111,100,105,112,111,100,105,61,34,104,116,116,112,58,47,
-47,115,111,100,105,112,111,100,105,46,115,111,117,114,99,101,102,111,114,103,101,46,110,101,116,47,68,84,68,47,115,111,100,105,112,111,100,105,45,48,46,100,116,100,34,10,32,32,32,120,109,108,110,115,58,
-105,110,107,115,99,97,112,101,61,34,104,116,116,112,58,47,47,119,119,119,46,105,110,107,115,99,97,112,101,46,111,114,103,47,110,97,109,101,115,112,97,99,101,115,47,105,110,107,115,99,97,112,101,34,10,
-32,32,32,119,105,100,116,104,61,34,50,48,112,120,34,10,32,32,32,104,101,105,103,104,116,61,34,50,48,112,120,34,10,32,32,32,118,105,101,119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,10,32,32,32,118,
-101,114,115,105,111,110,61,34,49,46,49,34,10,32,32,32,105,100,61,34,115,118,103,49,50,34,10,32,32,32,115,111,100,105,112,111,100,105,58,100,111,99,110,97,109,101,61,34,119,97,118,101,115,95,116,114,105,
-97,110,103,108,101,46,115,118,103,34,10,32,32,32,105,110,107,115,99,97,112,101,58,118,101,114,115,105,111,110,61,34,48,46,57,50,46,51,32,40,50,52,48,53,53,52,54,44,32,50,48,49,56,45,48,51,45,49,49,41,
-34,62,10,32,32,60,109,101,116,97,100,97,116,97,10,32,32,32,32,32,105,100,61,34,109,101,116,97,100,97,116,97,49,54,34,62,10,32,32,32,32,60,114,100,102,58,82,68,70,62,10,32,32,32,32,32,32,60,99,99,58,87,
-111,114,107,10,32,32,32,32,32,32,32,32,32,114,100,102,58,97,98,111,117,116,61,34,34,62,10,32,32,32,32,32,32,32,32,60,100,99,58,102,111,114,109,97,116,62,105,109,97,103,101,47,115,118,103,43,120,109,108,
-60,47,100,99,58,102,111,114,109,97,116,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,121,112,101,10,32,32,32,32,32,32,32,32,32,32,32,114,100,102,58,114,101,115,111,117,114,99,101,61,34,104,116,116,112,
-58,47,47,112,117,114,108,46,111,114,103,47,100,99,47,100,99,109,105,116,121,112,101,47,83,116,105,108,108,73,109,97,103,101,34,32,47,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,105,116,108,101,62,115,
-116,97,116,115,32,91,35,49,49,57,48,93,60,47,100,99,58,116,105,116,108,101,62,10,32,32,32,32,32,32,60,47,99,99,58,87,111,114,107,62,10,32,32,32,32,60,47,114,100,102,58,82,68,70,62,10,32,32,60,47,109,101,
-116,97,100,97,116,97,62,10,32,32,60,115,111,100,105,112,111,100,105,58,110,97,109,101,100,118,105,101,119,10,32,32,32,32,32,112,97,103,101,99,111,108,111,114,61,34,35,57,53,57,53,57,53,34,10,32,32,32,
-32,32,98,111,114,100,101,114,99,111,108,111,114,61,34,35,54,54,54,54,54,54,34,10,32,32,32,32,32,98,111,114,100,101,114,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,111,98,106,101,99,116,116,
-111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,114,105,100,116,111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,117,105,100,101,116,111,108,101,114,97,110,99,101,
-61,34,49,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,115,104,97,100,
-111,119,61,34,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,119,105,100,116,104,61,34,51,56,52,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,
-100,111,119,45,104,101,105,103,104,116,61,34,50,48,53,48,34,10,32,32,32,32,32,105,100,61,34,110,97,109,101,100,118,105,101,119,49,52,34,10,32,32,32,32,32,115,104,111,119,103,114,105,100,61,34,102,97,108,
-115,101,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,122,111,111,109,61,34,52,55,46,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,120,61,34,54,46,56,48,56,53,52,56,34,10,32,32,32,
-32,32,105,110,107,115,99,97,112,101,58,99,121,61,34,54,46,52,53,57,53,57,56,51,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,120,61,34,45,49,50,34,10,32,32,32,32,32,
-105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,121,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,109,97,120,105,109,105,122,101,100,61,34,
-49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,117,114,114,101,110,116,45,108,97,121,101,114,61,34,115,118,103,49,50,34,32,47,62,10,32,32,60,33,45,45,32,71,101,110,101,114,97,116,111,114,
-58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,105,110,103,46,99,111,109,47,115,107,101,
-116,99,104,32,45,45,62,10,32,32,60,116,105,116,108,101,10,32,32,32,32,32,105,100,61,34,116,105,116,108,101,50,34,62,115,116,97,116,115,32,91,35,49,49,57,48,93,60,47,116,105,116,108,101,62,10,32,32,60,
-100,101,115,99,10,32,32,32,32,32,105,100,61,34,100,101,115,99,52,34,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,60,100,101,102,115,10,32,
-32,32,32,32,105,100,61,34,100,101,102,115,54,34,32,47,62,10,32,32,60,103,10,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,52,48,44,45,50,56,51,57,41,
-34,10,32,32,32,32,32,105,100,61,34,68,114,105,98,98,98,108,101,45,76,105,103,104,116,45,80,114,101,118,105,101,119,34,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,
-102,102,59,102,105,108,108,45,114,117,108,101,58,101,118,101,110,111,100,100,59,115,116,114,111,107,101,58,110,111,110,101,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,59,102,105,108,108,45,
-111,112,97,99,105,116,121,58,48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,60,103,10,32,32,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,44,49,
-54,48,41,34,10,32,32,32,32,32,32,32,105,100,61,34,105,99,111,110,115,34,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,
-99,105,116,121,58,48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,32,32,60,112,97,116,104,10,32,32,32,32,32,32,32,32,32,115,111,100,105,112,111,100,105,58,110,111,100,101,116,121,112,101,115,61,34,
-99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,34,10,32,32,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,
-117,114,101,61,34,48,34,10,32,32,32,32,32,32,32,32,32,105,100,61,34,115,116,97,116,115,45,91,35,49,49,57,48,93,34,10,32,32,32,32,32,32,32,32,32,100,61,34,109,32,49,48,50,44,50,54,56,56,32,118,32,50,32,
-72,32,56,54,32,99,32,45,49,46,49,53,54,44,45,49,46,57,55,49,32,48,46,50,48,54,44,48,46,51,53,32,48,44,48,32,118,32,48,32,48,32,48,32,45,50,32,45,55,32,104,32,49,54,32,122,32,109,32,48,44,57,32,72,32,56,
-54,32,118,32,45,55,32,48,32,48,32,99,32,50,46,55,50,51,44,52,46,54,53,52,32,45,49,46,50,57,52,44,45,50,46,50,50,50,32,48,44,48,32,104,32,49,54,32,118,32,48,32,122,32,109,32,45,49,56,44,50,32,104,32,50,
-48,32,118,32,45,50,48,32,72,32,56,52,32,90,34,10,32,32,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,
-46,57,57,55,50,56,57,57,54,34,32,47,62,10,32,32,32,32,60,47,103,62,10,32,32,60,47,103,62,10,32,32,60,112,97,116,104,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,110,111,110,101,59,115,
-116,114,111,107,101,58,35,102,102,102,102,102,102,59,115,116,114,111,107,101,45,119,105,100,116,104,58,50,59,115,116,114,111,107,101,45,108,105,110,101,99,97,112,58,114,111,117,110,100,59,115,116,114,
-111,107,101,45,108,105,110,101,106,111,105,110,58,114,111,117,110,100,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,116,114,111,107,101,45,100,97,115,104,97,114,114,
-97,121,58,110,111,110,101,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,34,10,32,32,32,32,32,100,61,34,77,32,52,46,54,54,49,48,49,54,57,44,49,48,46,54,55,55,57,54,54,32,56,46,54,48,49,
-54,57,52,57,44,52,46,51,56,53,53,57,51,50,32,56,46,53,56,48,53,48,56,52,44,52,46,51,52,51,50,50,48,51,32,49,49,46,55,49,54,49,48,50,44,49,53,46,52,50,51,55,50,57,32,49,53,46,48,50,49,49,56,55,44,49,48,
-46,51,49,55,55,57,55,34,10,32,32,32,32,32,105,100,61,34,112,97,116,104,49,52,50,55,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,
-114,101,61,34,48,34,32,47,62,10,60,47,115,118,103,62,10,0,0};
-
-const char* VASTWaveTableEditorComponent::waves_triangle_svg = (const char*) resource_VASTWaveTableEditorComponent_waves_triangle_svg;
-const int VASTWaveTableEditorComponent::waves_triangle_svgSize = 2693;
-
-// JUCER_RESOURCE: waves_saw_svg, 2662, "../../Resources/Icons/waves_saw.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_waves_saw_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,
-45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,10,32,32,32,120,109,108,110,115,58,100,99,61,34,104,116,116,112,58,47,47,112,117,114,108,46,111,114,103,47,100,
-99,47,101,108,101,109,101,110,116,115,47,49,46,49,47,34,10,32,32,32,120,109,108,110,115,58,99,99,61,34,104,116,116,112,58,47,47,99,114,101,97,116,105,118,101,99,111,109,109,111,110,115,46,111,114,103,
-47,110,115,35,34,10,32,32,32,120,109,108,110,115,58,114,100,102,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,48,50,47,50,50,45,114,100,102,45,115,121,110,116,97,
-120,45,110,115,35,34,10,32,32,32,120,109,108,110,115,58,115,118,103,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,
-61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,58,115,111,100,105,112,111,100,105,61,34,104,116,116,112,58,47,47,115,
-111,100,105,112,111,100,105,46,115,111,117,114,99,101,102,111,114,103,101,46,110,101,116,47,68,84,68,47,115,111,100,105,112,111,100,105,45,48,46,100,116,100,34,10,32,32,32,120,109,108,110,115,58,105,110,
-107,115,99,97,112,101,61,34,104,116,116,112,58,47,47,119,119,119,46,105,110,107,115,99,97,112,101,46,111,114,103,47,110,97,109,101,115,112,97,99,101,115,47,105,110,107,115,99,97,112,101,34,10,32,32,32,
-119,105,100,116,104,61,34,50,48,112,120,34,10,32,32,32,104,101,105,103,104,116,61,34,50,48,112,120,34,10,32,32,32,118,105,101,119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,10,32,32,32,118,101,114,
-115,105,111,110,61,34,49,46,49,34,10,32,32,32,105,100,61,34,115,118,103,49,50,34,10,32,32,32,115,111,100,105,112,111,100,105,58,100,111,99,110,97,109,101,61,34,119,97,118,101,115,95,115,97,119,46,115,
-118,103,34,10,32,32,32,105,110,107,115,99,97,112,101,58,118,101,114,115,105,111,110,61,34,48,46,57,50,46,51,32,40,50,52,48,53,53,52,54,44,32,50,48,49,56,45,48,51,45,49,49,41,34,62,10,32,32,60,109,101,
-116,97,100,97,116,97,10,32,32,32,32,32,105,100,61,34,109,101,116,97,100,97,116,97,49,54,34,62,10,32,32,32,32,60,114,100,102,58,82,68,70,62,10,32,32,32,32,32,32,60,99,99,58,87,111,114,107,10,32,32,32,32,
-32,32,32,32,32,114,100,102,58,97,98,111,117,116,61,34,34,62,10,32,32,32,32,32,32,32,32,60,100,99,58,102,111,114,109,97,116,62,105,109,97,103,101,47,115,118,103,43,120,109,108,60,47,100,99,58,102,111,114,
-109,97,116,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,121,112,101,10,32,32,32,32,32,32,32,32,32,32,32,114,100,102,58,114,101,115,111,117,114,99,101,61,34,104,116,116,112,58,47,47,112,117,114,108,46,
-111,114,103,47,100,99,47,100,99,109,105,116,121,112,101,47,83,116,105,108,108,73,109,97,103,101,34,32,47,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,105,116,108,101,62,115,116,97,116,115,32,91,35,49,
-49,57,48,93,60,47,100,99,58,116,105,116,108,101,62,10,32,32,32,32,32,32,60,47,99,99,58,87,111,114,107,62,10,32,32,32,32,60,47,114,100,102,58,82,68,70,62,10,32,32,60,47,109,101,116,97,100,97,116,97,62,
-10,32,32,60,115,111,100,105,112,111,100,105,58,110,97,109,101,100,118,105,101,119,10,32,32,32,32,32,112,97,103,101,99,111,108,111,114,61,34,35,57,53,57,53,57,53,34,10,32,32,32,32,32,98,111,114,100,101,
-114,99,111,108,111,114,61,34,35,54,54,54,54,54,54,34,10,32,32,32,32,32,98,111,114,100,101,114,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,111,98,106,101,99,116,116,111,108,101,114,97,110,99,
-101,61,34,49,48,34,10,32,32,32,32,32,103,114,105,100,116,111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,117,105,100,101,116,111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,
-32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,115,104,97,100,111,119,61,34,50,34,10,32,32,
-32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,119,105,100,116,104,61,34,51,56,52,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,104,101,105,
-103,104,116,61,34,50,48,53,48,34,10,32,32,32,32,32,105,100,61,34,110,97,109,101,100,118,105,101,119,49,52,34,10,32,32,32,32,32,115,104,111,119,103,114,105,100,61,34,102,97,108,115,101,34,10,32,32,32,32,
-32,105,110,107,115,99,97,112,101,58,122,111,111,109,61,34,52,55,46,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,120,61,34,54,46,56,48,56,53,52,56,34,10,32,32,32,32,32,105,110,107,115,99,
-97,112,101,58,99,121,61,34,54,46,52,53,57,53,57,56,51,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,120,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,
-101,58,119,105,110,100,111,119,45,121,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,109,97,120,105,109,105,122,101,100,61,34,49,34,10,32,32,32,32,32,105,
-110,107,115,99,97,112,101,58,99,117,114,114,101,110,116,45,108,97,121,101,114,61,34,115,118,103,49,50,34,32,47,62,10,32,32,60,33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,
-32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,
-32,60,116,105,116,108,101,10,32,32,32,32,32,105,100,61,34,116,105,116,108,101,50,34,62,115,116,97,116,115,32,91,35,49,49,57,48,93,60,47,116,105,116,108,101,62,10,32,32,60,100,101,115,99,10,32,32,32,32,
-32,105,100,61,34,100,101,115,99,52,34,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,60,100,101,102,115,10,32,32,32,32,32,105,100,61,34,100,
-101,102,115,54,34,32,47,62,10,32,32,60,103,10,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,52,48,44,45,50,56,51,57,41,34,10,32,32,32,32,32,105,100,
-61,34,68,114,105,98,98,98,108,101,45,76,105,103,104,116,45,80,114,101,118,105,101,119,34,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,
-114,117,108,101,58,101,118,101,110,111,100,100,59,115,116,114,111,107,101,58,110,111,110,101,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,59,102,105,108,108,45,111,112,97,99,105,116,121,58,
-48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,60,103,10,32,32,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,44,49,54,48,41,34,10,32,32,32,32,32,
-32,32,105,100,61,34,105,99,111,110,115,34,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,46,57,57,
-55,50,56,57,57,54,34,62,10,32,32,32,32,32,32,60,112,97,116,104,10,32,32,32,32,32,32,32,32,32,115,111,100,105,112,111,100,105,58,110,111,100,101,116,121,112,101,115,61,34,99,99,99,99,99,99,99,99,99,99,
-99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,34,10,32,32,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,34,48,34,10,32,
-32,32,32,32,32,32,32,32,105,100,61,34,115,116,97,116,115,45,91,35,49,49,57,48,93,34,10,32,32,32,32,32,32,32,32,32,100,61,34,109,32,49,48,50,44,50,54,56,56,32,118,32,50,32,72,32,56,54,32,99,32,45,49,46,
-49,53,54,44,45,49,46,57,55,49,32,48,46,50,48,54,44,48,46,51,53,32,48,44,48,32,118,32,48,32,48,32,48,32,45,50,32,45,55,32,104,32,49,54,32,122,32,109,32,48,44,57,32,72,32,56,54,32,118,32,45,55,32,48,32,
-48,32,99,32,50,46,55,50,51,44,52,46,54,53,52,32,45,49,46,50,57,52,44,45,50,46,50,50,50,32,48,44,48,32,104,32,49,54,32,118,32,48,32,122,32,109,32,45,49,56,44,50,32,104,32,50,48,32,118,32,45,50,48,32,72,
-32,56,52,32,90,34,10,32,32,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,46,57,57,55,50,56,57,57,54,
-34,32,47,62,10,32,32,32,32,60,47,103,62,10,32,32,60,47,103,62,10,32,32,60,112,97,116,104,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,110,111,110,101,59,115,116,114,111,107,101,58,35,
-101,52,101,52,101,52,59,115,116,114,111,107,101,45,119,105,100,116,104,58,50,59,115,116,114,111,107,101,45,108,105,110,101,99,97,112,58,114,111,117,110,100,59,115,116,114,111,107,101,45,108,105,110,101,
-106,111,105,110,58,114,111,117,110,100,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,116,114,111,107,
-101,45,100,97,115,104,97,114,114,97,121,58,110,111,110,101,34,10,32,32,32,32,32,100,61,34,77,32,51,46,54,56,54,52,52,48,55,44,49,48,46,49,57,48,54,55,56,32,49,48,46,48,56,52,55,52,54,44,53,46,53,57,51,
-50,50,48,52,32,118,32,57,46,49,51,49,51,53,53,54,32,108,32,54,46,51,49,51,53,53,57,44,45,52,46,56,55,50,56,56,48,56,34,10,32,32,32,32,32,105,100,61,34,112,97,116,104,49,52,51,54,34,10,32,32,32,32,32,105,
-110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,34,48,34,32,47,62,10,60,47,115,118,103,62,10,0,0};
-
-const char* VASTWaveTableEditorComponent::waves_saw_svg = (const char*) resource_VASTWaveTableEditorComponent_waves_saw_svg;
-const int VASTWaveTableEditorComponent::waves_saw_svgSize = 2662;
-
-// JUCER_RESOURCE: waves_ramp_svg, 2629, "../../Resources/Icons/waves_ramp.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_waves_ramp_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,
-45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,10,32,32,32,120,109,108,110,115,58,100,99,61,34,104,116,116,112,58,47,47,112,117,114,108,46,111,114,103,47,100,
-99,47,101,108,101,109,101,110,116,115,47,49,46,49,47,34,10,32,32,32,120,109,108,110,115,58,99,99,61,34,104,116,116,112,58,47,47,99,114,101,97,116,105,118,101,99,111,109,109,111,110,115,46,111,114,103,
-47,110,115,35,34,10,32,32,32,120,109,108,110,115,58,114,100,102,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,48,50,47,50,50,45,114,100,102,45,115,121,110,116,97,
-120,45,110,115,35,34,10,32,32,32,120,109,108,110,115,58,115,118,103,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,
-61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,58,115,111,100,105,112,111,100,105,61,34,104,116,116,112,58,47,47,115,
-111,100,105,112,111,100,105,46,115,111,117,114,99,101,102,111,114,103,101,46,110,101,116,47,68,84,68,47,115,111,100,105,112,111,100,105,45,48,46,100,116,100,34,10,32,32,32,120,109,108,110,115,58,105,110,
-107,115,99,97,112,101,61,34,104,116,116,112,58,47,47,119,119,119,46,105,110,107,115,99,97,112,101,46,111,114,103,47,110,97,109,101,115,112,97,99,101,115,47,105,110,107,115,99,97,112,101,34,10,32,32,32,
-119,105,100,116,104,61,34,50,48,112,120,34,10,32,32,32,104,101,105,103,104,116,61,34,50,48,112,120,34,10,32,32,32,118,105,101,119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,10,32,32,32,118,101,114,
-115,105,111,110,61,34,49,46,49,34,10,32,32,32,105,100,61,34,115,118,103,49,50,34,10,32,32,32,115,111,100,105,112,111,100,105,58,100,111,99,110,97,109,101,61,34,119,97,118,101,115,95,114,97,109,112,46,
-115,118,103,34,10,32,32,32,105,110,107,115,99,97,112,101,58,118,101,114,115,105,111,110,61,34,48,46,57,50,46,51,32,40,50,52,48,53,53,52,54,44,32,50,48,49,56,45,48,51,45,49,49,41,34,62,10,32,32,60,109,
-101,116,97,100,97,116,97,10,32,32,32,32,32,105,100,61,34,109,101,116,97,100,97,116,97,49,54,34,62,10,32,32,32,32,60,114,100,102,58,82,68,70,62,10,32,32,32,32,32,32,60,99,99,58,87,111,114,107,10,32,32,
-32,32,32,32,32,32,32,114,100,102,58,97,98,111,117,116,61,34,34,62,10,32,32,32,32,32,32,32,32,60,100,99,58,102,111,114,109,97,116,62,105,109,97,103,101,47,115,118,103,43,120,109,108,60,47,100,99,58,102,
-111,114,109,97,116,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,121,112,101,10,32,32,32,32,32,32,32,32,32,32,32,114,100,102,58,114,101,115,111,117,114,99,101,61,34,104,116,116,112,58,47,47,112,117,114,
-108,46,111,114,103,47,100,99,47,100,99,109,105,116,121,112,101,47,83,116,105,108,108,73,109,97,103,101,34,32,47,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,105,116,108,101,62,115,116,97,116,115,32,
-91,35,49,49,57,48,93,60,47,100,99,58,116,105,116,108,101,62,10,32,32,32,32,32,32,60,47,99,99,58,87,111,114,107,62,10,32,32,32,32,60,47,114,100,102,58,82,68,70,62,10,32,32,60,47,109,101,116,97,100,97,116,
-97,62,10,32,32,60,115,111,100,105,112,111,100,105,58,110,97,109,101,100,118,105,101,119,10,32,32,32,32,32,112,97,103,101,99,111,108,111,114,61,34,35,57,53,57,53,57,53,34,10,32,32,32,32,32,98,111,114,100,
-101,114,99,111,108,111,114,61,34,35,54,54,54,54,54,54,34,10,32,32,32,32,32,98,111,114,100,101,114,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,111,98,106,101,99,116,116,111,108,101,114,97,110,
-99,101,61,34,49,48,34,10,32,32,32,32,32,103,114,105,100,116,111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,117,105,100,101,116,111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,
-32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,115,104,97,100,111,119,61,34,50,34,10,32,
-32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,119,105,100,116,104,61,34,51,56,52,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,104,101,105,
-103,104,116,61,34,50,48,53,48,34,10,32,32,32,32,32,105,100,61,34,110,97,109,101,100,118,105,101,119,49,52,34,10,32,32,32,32,32,115,104,111,119,103,114,105,100,61,34,102,97,108,115,101,34,10,32,32,32,32,
-32,105,110,107,115,99,97,112,101,58,122,111,111,109,61,34,52,55,46,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,120,61,34,54,46,56,48,56,53,52,56,34,10,32,32,32,32,32,105,110,107,115,99,
-97,112,101,58,99,121,61,34,54,46,52,53,57,53,57,56,51,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,120,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,
-101,58,119,105,110,100,111,119,45,121,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,109,97,120,105,109,105,122,101,100,61,34,49,34,10,32,32,32,32,32,105,
-110,107,115,99,97,112,101,58,99,117,114,114,101,110,116,45,108,97,121,101,114,61,34,115,118,103,49,50,34,32,47,62,10,32,32,60,33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,
-32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,
-32,60,116,105,116,108,101,10,32,32,32,32,32,105,100,61,34,116,105,116,108,101,50,34,62,115,116,97,116,115,32,91,35,49,49,57,48,93,60,47,116,105,116,108,101,62,10,32,32,60,100,101,115,99,10,32,32,32,32,
-32,105,100,61,34,100,101,115,99,52,34,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,60,100,101,102,115,10,32,32,32,32,32,105,100,61,34,100,
-101,102,115,54,34,32,47,62,10,32,32,60,103,10,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,52,48,44,45,50,56,51,57,41,34,10,32,32,32,32,32,105,100,
-61,34,68,114,105,98,98,98,108,101,45,76,105,103,104,116,45,80,114,101,118,105,101,119,34,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,
-114,117,108,101,58,101,118,101,110,111,100,100,59,115,116,114,111,107,101,58,110,111,110,101,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,59,102,105,108,108,45,111,112,97,99,105,116,121,58,
-48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,60,103,10,32,32,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,44,49,54,48,41,34,10,32,32,32,32,32,
-32,32,105,100,61,34,105,99,111,110,115,34,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,46,57,57,
-55,50,56,57,57,54,34,62,10,32,32,32,32,32,32,60,112,97,116,104,10,32,32,32,32,32,32,32,32,32,115,111,100,105,112,111,100,105,58,110,111,100,101,116,121,112,101,115,61,34,99,99,99,99,99,99,99,99,99,99,
-99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,34,10,32,32,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,34,48,34,10,32,
-32,32,32,32,32,32,32,32,105,100,61,34,115,116,97,116,115,45,91,35,49,49,57,48,93,34,10,32,32,32,32,32,32,32,32,32,100,61,34,109,32,49,48,50,44,50,54,56,56,32,118,32,50,32,72,32,56,54,32,99,32,45,49,46,
-49,53,54,44,45,49,46,57,55,49,32,48,46,50,48,54,44,48,46,51,53,32,48,44,48,32,118,32,48,32,48,32,48,32,45,50,32,45,55,32,104,32,49,54,32,122,32,109,32,48,44,57,32,72,32,56,54,32,118,32,45,55,32,48,32,
-48,32,99,32,50,46,55,50,51,44,52,46,54,53,52,32,45,49,46,50,57,52,44,45,50,46,50,50,50,32,48,44,48,32,104,32,49,54,32,118,32,48,32,122,32,109,32,45,49,56,44,50,32,104,32,50,48,32,118,32,45,50,48,32,72,
-32,56,52,32,90,34,10,32,32,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,46,57,57,55,50,56,57,57,54,
-34,32,47,62,10,32,32,32,32,60,47,103,62,10,32,32,60,47,103,62,10,32,32,60,112,97,116,104,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,110,111,110,101,59,115,116,114,111,107,101,58,35,
-102,102,102,102,102,102,59,115,116,114,111,107,101,45,119,105,100,116,104,58,50,59,115,116,114,111,107,101,45,108,105,110,101,99,97,112,58,114,111,117,110,100,59,115,116,114,111,107,101,45,108,105,110,
-101,106,111,105,110,58,114,111,117,110,100,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,116,114,111,
-107,101,45,100,97,115,104,97,114,114,97,121,58,110,111,110,101,34,10,32,32,32,32,32,100,61,34,77,32,52,46,52,52,57,49,53,50,53,44,49,53,46,54,57,57,49,53,51,32,49,53,46,53,50,57,54,54,49,44,52,46,55,50,
-52,53,55,54,51,34,10,32,32,32,32,32,105,100,61,34,112,97,116,104,49,52,52,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,
-61,34,48,34,32,47,62,10,60,47,115,118,103,62,10,0,0};
-
-const char* VASTWaveTableEditorComponent::waves_ramp_svg = (const char*) resource_VASTWaveTableEditorComponent_waves_ramp_svg;
-const int VASTWaveTableEditorComponent::waves_ramp_svgSize = 2629;
-
-// JUCER_RESOURCE: waves_halfsine_svg, 2720, "../../Resources/Icons/waves_halfsine.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_waves_halfsine_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,
-84,70,45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,10,32,32,32,120,109,108,110,115,58,100,99,61,34,104,116,116,112,58,47,47,112,117,114,108,46,111,114,103,
-47,100,99,47,101,108,101,109,101,110,116,115,47,49,46,49,47,34,10,32,32,32,120,109,108,110,115,58,99,99,61,34,104,116,116,112,58,47,47,99,114,101,97,116,105,118,101,99,111,109,109,111,110,115,46,111,114,
-103,47,110,115,35,34,10,32,32,32,120,109,108,110,115,58,114,100,102,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,48,50,47,50,50,45,114,100,102,45,115,121,110,116,
-97,120,45,110,115,35,34,10,32,32,32,120,109,108,110,115,58,115,118,103,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,
-115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,58,115,111,100,105,112,111,100,105,61,34,104,116,116,112,58,47,
-47,115,111,100,105,112,111,100,105,46,115,111,117,114,99,101,102,111,114,103,101,46,110,101,116,47,68,84,68,47,115,111,100,105,112,111,100,105,45,48,46,100,116,100,34,10,32,32,32,120,109,108,110,115,58,
-105,110,107,115,99,97,112,101,61,34,104,116,116,112,58,47,47,119,119,119,46,105,110,107,115,99,97,112,101,46,111,114,103,47,110,97,109,101,115,112,97,99,101,115,47,105,110,107,115,99,97,112,101,34,10,
-32,32,32,119,105,100,116,104,61,34,50,48,112,120,34,10,32,32,32,104,101,105,103,104,116,61,34,50,48,112,120,34,10,32,32,32,118,105,101,119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,10,32,32,32,118,
-101,114,115,105,111,110,61,34,49,46,49,34,10,32,32,32,105,100,61,34,115,118,103,49,50,34,10,32,32,32,115,111,100,105,112,111,100,105,58,100,111,99,110,97,109,101,61,34,119,97,118,101,115,95,104,97,108,
-102,115,105,110,101,46,115,118,103,34,10,32,32,32,105,110,107,115,99,97,112,101,58,118,101,114,115,105,111,110,61,34,48,46,57,50,46,51,32,40,50,52,48,53,53,52,54,44,32,50,48,49,56,45,48,51,45,49,49,41,
-34,62,10,32,32,60,109,101,116,97,100,97,116,97,10,32,32,32,32,32,105,100,61,34,109,101,116,97,100,97,116,97,49,54,34,62,10,32,32,32,32,60,114,100,102,58,82,68,70,62,10,32,32,32,32,32,32,60,99,99,58,87,
-111,114,107,10,32,32,32,32,32,32,32,32,32,114,100,102,58,97,98,111,117,116,61,34,34,62,10,32,32,32,32,32,32,32,32,60,100,99,58,102,111,114,109,97,116,62,105,109,97,103,101,47,115,118,103,43,120,109,108,
-60,47,100,99,58,102,111,114,109,97,116,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,121,112,101,10,32,32,32,32,32,32,32,32,32,32,32,114,100,102,58,114,101,115,111,117,114,99,101,61,34,104,116,116,112,
-58,47,47,112,117,114,108,46,111,114,103,47,100,99,47,100,99,109,105,116,121,112,101,47,83,116,105,108,108,73,109,97,103,101,34,32,47,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,105,116,108,101,62,115,
-116,97,116,115,32,91,35,49,49,57,48,93,60,47,100,99,58,116,105,116,108,101,62,10,32,32,32,32,32,32,60,47,99,99,58,87,111,114,107,62,10,32,32,32,32,60,47,114,100,102,58,82,68,70,62,10,32,32,60,47,109,101,
-116,97,100,97,116,97,62,10,32,32,60,115,111,100,105,112,111,100,105,58,110,97,109,101,100,118,105,101,119,10,32,32,32,32,32,112,97,103,101,99,111,108,111,114,61,34,35,57,53,57,53,57,53,34,10,32,32,32,
-32,32,98,111,114,100,101,114,99,111,108,111,114,61,34,35,54,54,54,54,54,54,34,10,32,32,32,32,32,98,111,114,100,101,114,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,111,98,106,101,99,116,116,
-111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,114,105,100,116,111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,117,105,100,101,116,111,108,101,114,97,110,99,101,
-61,34,49,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,115,104,97,100,
-111,119,61,34,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,119,105,100,116,104,61,34,51,56,52,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,
-100,111,119,45,104,101,105,103,104,116,61,34,50,48,53,48,34,10,32,32,32,32,32,105,100,61,34,110,97,109,101,100,118,105,101,119,49,52,34,10,32,32,32,32,32,115,104,111,119,103,114,105,100,61,34,102,97,108,
-115,101,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,122,111,111,109,61,34,52,55,46,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,120,61,34,54,46,56,48,56,53,52,56,34,10,32,32,32,
-32,32,105,110,107,115,99,97,112,101,58,99,121,61,34,54,46,52,53,57,53,57,56,51,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,120,61,34,45,49,50,34,10,32,32,32,32,32,
-105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,121,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,109,97,120,105,109,105,122,101,100,61,34,
-49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,117,114,114,101,110,116,45,108,97,121,101,114,61,34,115,118,103,49,50,34,32,47,62,10,32,32,60,33,45,45,32,71,101,110,101,114,97,116,111,114,
-58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,105,110,103,46,99,111,109,47,115,107,101,
-116,99,104,32,45,45,62,10,32,32,60,116,105,116,108,101,10,32,32,32,32,32,105,100,61,34,116,105,116,108,101,50,34,62,115,116,97,116,115,32,91,35,49,49,57,48,93,60,47,116,105,116,108,101,62,10,32,32,60,
-100,101,115,99,10,32,32,32,32,32,105,100,61,34,100,101,115,99,52,34,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,60,100,101,102,115,10,32,
-32,32,32,32,105,100,61,34,100,101,102,115,54,34,32,47,62,10,32,32,60,103,10,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,52,48,44,45,50,56,51,57,41,
-34,10,32,32,32,32,32,105,100,61,34,68,114,105,98,98,98,108,101,45,76,105,103,104,116,45,80,114,101,118,105,101,119,34,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,
-102,102,59,102,105,108,108,45,114,117,108,101,58,101,118,101,110,111,100,100,59,115,116,114,111,107,101,58,110,111,110,101,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,59,102,105,108,108,45,
-111,112,97,99,105,116,121,58,48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,60,103,10,32,32,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,44,49,
-54,48,41,34,10,32,32,32,32,32,32,32,105,100,61,34,105,99,111,110,115,34,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,
-99,105,116,121,58,48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,32,32,60,112,97,116,104,10,32,32,32,32,32,32,32,32,32,115,111,100,105,112,111,100,105,58,110,111,100,101,116,121,112,101,115,61,34,
-99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,34,10,32,32,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,
-117,114,101,61,34,48,34,10,32,32,32,32,32,32,32,32,32,105,100,61,34,115,116,97,116,115,45,91,35,49,49,57,48,93,34,10,32,32,32,32,32,32,32,32,32,100,61,34,109,32,49,48,50,44,50,54,56,56,32,118,32,50,32,
-72,32,56,54,32,99,32,45,49,46,49,53,54,44,45,49,46,57,55,49,32,48,46,50,48,54,44,48,46,51,53,32,48,44,48,32,118,32,48,32,48,32,48,32,45,50,32,45,55,32,104,32,49,54,32,122,32,109,32,48,44,57,32,72,32,56,
-54,32,118,32,45,55,32,48,32,48,32,99,32,50,46,55,50,51,44,52,46,54,53,52,32,45,49,46,50,57,52,44,45,50,46,50,50,50,32,48,44,48,32,104,32,49,54,32,118,32,48,32,122,32,109,32,45,49,56,44,50,32,104,32,50,
-48,32,118,32,45,50,48,32,72,32,56,52,32,90,34,10,32,32,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,
-46,57,57,55,50,56,57,57,54,34,32,47,62,10,32,32,32,32,60,47,103,62,10,32,32,60,47,103,62,10,32,32,60,112,97,116,104,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,110,111,110,101,59,115,
-116,114,111,107,101,58,35,102,102,102,102,102,102,59,115,116,114,111,107,101,45,119,105,100,116,104,58,50,59,115,116,114,111,107,101,45,108,105,110,101,99,97,112,58,114,111,117,110,100,59,115,116,114,
-111,107,101,45,108,105,110,101,106,111,105,110,58,114,111,117,110,100,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,116,114,111,107,101,45,100,97,115,104,97,114,114,
-97,121,58,110,111,110,101,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,34,10,32,32,32,32,32,100,61,34,109,32,51,46,57,54,48,51,50,56,54,44,49,53,46,50,53,54,55,57,53,32,99,32,48,44,48,
-32,52,46,57,53,54,56,48,53,49,44,45,49,54,46,49,54,51,52,48,51,56,56,32,56,46,51,57,57,48,51,48,52,44,45,56,46,49,48,51,50,53,51,49,32,51,46,52,52,50,50,50,54,44,56,46,48,54,48,49,53,50,49,32,51,46,52,
-52,50,50,50,54,44,56,46,48,54,48,49,53,50,49,32,51,46,52,52,50,50,50,54,44,56,46,48,54,48,49,53,50,49,34,10,32,32,32,32,32,105,100,61,34,112,97,116,104,49,52,52,54,34,10,32,32,32,32,32,105,110,107,115,
-99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,34,48,34,32,47,62,10,60,47,115,118,103,62,10,0,0};
-
-const char* VASTWaveTableEditorComponent::waves_halfsine_svg = (const char*) resource_VASTWaveTableEditorComponent_waves_halfsine_svg;
-const int VASTWaveTableEditorComponent::waves_halfsine_svgSize = 2720;
-
-// JUCER_RESOURCE: waves_zeros_svg, 2623, "../../Resources/Icons/waves_zeros.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_waves_zeros_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,
-70,45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,10,32,32,32,120,109,108,110,115,58,100,99,61,34,104,116,116,112,58,47,47,112,117,114,108,46,111,114,103,47,
-100,99,47,101,108,101,109,101,110,116,115,47,49,46,49,47,34,10,32,32,32,120,109,108,110,115,58,99,99,61,34,104,116,116,112,58,47,47,99,114,101,97,116,105,118,101,99,111,109,109,111,110,115,46,111,114,
-103,47,110,115,35,34,10,32,32,32,120,109,108,110,115,58,114,100,102,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,48,50,47,50,50,45,114,100,102,45,115,121,110,116,
-97,120,45,110,115,35,34,10,32,32,32,120,109,108,110,115,58,115,118,103,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,
-115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,58,115,111,100,105,112,111,100,105,61,34,104,116,116,112,58,47,
-47,115,111,100,105,112,111,100,105,46,115,111,117,114,99,101,102,111,114,103,101,46,110,101,116,47,68,84,68,47,115,111,100,105,112,111,100,105,45,48,46,100,116,100,34,10,32,32,32,120,109,108,110,115,58,
-105,110,107,115,99,97,112,101,61,34,104,116,116,112,58,47,47,119,119,119,46,105,110,107,115,99,97,112,101,46,111,114,103,47,110,97,109,101,115,112,97,99,101,115,47,105,110,107,115,99,97,112,101,34,10,
-32,32,32,119,105,100,116,104,61,34,50,48,112,120,34,10,32,32,32,104,101,105,103,104,116,61,34,50,48,112,120,34,10,32,32,32,118,105,101,119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,10,32,32,32,118,
-101,114,115,105,111,110,61,34,49,46,49,34,10,32,32,32,105,100,61,34,115,118,103,49,50,34,10,32,32,32,115,111,100,105,112,111,100,105,58,100,111,99,110,97,109,101,61,34,119,97,118,101,115,95,122,101,114,
-111,115,46,115,118,103,34,10,32,32,32,105,110,107,115,99,97,112,101,58,118,101,114,115,105,111,110,61,34,48,46,57,50,46,51,32,40,50,52,48,53,53,52,54,44,32,50,48,49,56,45,48,51,45,49,49,41,34,62,10,32,
-32,60,109,101,116,97,100,97,116,97,10,32,32,32,32,32,105,100,61,34,109,101,116,97,100,97,116,97,49,54,34,62,10,32,32,32,32,60,114,100,102,58,82,68,70,62,10,32,32,32,32,32,32,60,99,99,58,87,111,114,107,
-10,32,32,32,32,32,32,32,32,32,114,100,102,58,97,98,111,117,116,61,34,34,62,10,32,32,32,32,32,32,32,32,60,100,99,58,102,111,114,109,97,116,62,105,109,97,103,101,47,115,118,103,43,120,109,108,60,47,100,
-99,58,102,111,114,109,97,116,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,121,112,101,10,32,32,32,32,32,32,32,32,32,32,32,114,100,102,58,114,101,115,111,117,114,99,101,61,34,104,116,116,112,58,47,47,
-112,117,114,108,46,111,114,103,47,100,99,47,100,99,109,105,116,121,112,101,47,83,116,105,108,108,73,109,97,103,101,34,32,47,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,105,116,108,101,62,115,116,97,
-116,115,32,91,35,49,49,57,48,93,60,47,100,99,58,116,105,116,108,101,62,10,32,32,32,32,32,32,60,47,99,99,58,87,111,114,107,62,10,32,32,32,32,60,47,114,100,102,58,82,68,70,62,10,32,32,60,47,109,101,116,
-97,100,97,116,97,62,10,32,32,60,115,111,100,105,112,111,100,105,58,110,97,109,101,100,118,105,101,119,10,32,32,32,32,32,112,97,103,101,99,111,108,111,114,61,34,35,57,53,57,53,57,53,34,10,32,32,32,32,32,
-98,111,114,100,101,114,99,111,108,111,114,61,34,35,54,54,54,54,54,54,34,10,32,32,32,32,32,98,111,114,100,101,114,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,111,98,106,101,99,116,116,111,108,
-101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,114,105,100,116,111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,117,105,100,101,116,111,108,101,114,97,110,99,101,61,34,49,
-48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,115,104,97,100,111,119,61,
-34,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,119,105,100,116,104,61,34,51,56,52,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,
-45,104,101,105,103,104,116,61,34,50,48,53,48,34,10,32,32,32,32,32,105,100,61,34,110,97,109,101,100,118,105,101,119,49,52,34,10,32,32,32,32,32,115,104,111,119,103,114,105,100,61,34,102,97,108,115,101,34,
-10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,122,111,111,109,61,34,52,55,46,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,120,61,34,49,46,52,51,55,55,56,53,51,34,10,32,32,32,32,32,
-105,110,107,115,99,97,112,101,58,99,121,61,34,54,46,52,53,57,53,57,56,51,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,120,61,34,45,49,50,34,10,32,32,32,32,32,105,110,
-107,115,99,97,112,101,58,119,105,110,100,111,119,45,121,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,109,97,120,105,109,105,122,101,100,61,34,49,34,10,
-32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,117,114,114,101,110,116,45,108,97,121,101,114,61,34,115,118,103,49,50,34,32,47,62,10,32,32,60,33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,
-107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,
-32,45,45,62,10,32,32,60,116,105,116,108,101,10,32,32,32,32,32,105,100,61,34,116,105,116,108,101,50,34,62,115,116,97,116,115,32,91,35,49,49,57,48,93,60,47,116,105,116,108,101,62,10,32,32,60,100,101,115,
-99,10,32,32,32,32,32,105,100,61,34,100,101,115,99,52,34,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,60,100,101,102,115,10,32,32,32,32,32,
-105,100,61,34,100,101,102,115,54,34,32,47,62,10,32,32,60,103,10,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,52,48,44,45,50,56,51,57,41,34,10,32,32,
-32,32,32,105,100,61,34,68,114,105,98,98,98,108,101,45,76,105,103,104,116,45,80,114,101,118,105,101,119,34,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,
-105,108,108,45,114,117,108,101,58,101,118,101,110,111,100,100,59,115,116,114,111,107,101,58,110,111,110,101,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,59,102,105,108,108,45,111,112,97,99,
-105,116,121,58,48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,60,103,10,32,32,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,44,49,54,48,41,34,10,
-32,32,32,32,32,32,32,105,100,61,34,105,99,111,110,115,34,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,
-58,48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,32,32,60,112,97,116,104,10,32,32,32,32,32,32,32,32,32,115,111,100,105,112,111,100,105,58,110,111,100,101,116,121,112,101,115,61,34,99,99,99,99,99,
-99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,34,10,32,32,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,
-34,48,34,10,32,32,32,32,32,32,32,32,32,105,100,61,34,115,116,97,116,115,45,91,35,49,49,57,48,93,34,10,32,32,32,32,32,32,32,32,32,100,61,34,109,32,49,48,50,44,50,54,56,56,32,118,32,50,32,72,32,56,54,32,
-99,32,45,49,46,49,53,54,44,45,49,46,57,55,49,32,48,46,50,48,54,44,48,46,51,53,32,48,44,48,32,118,32,48,32,48,32,48,32,45,50,32,45,55,32,104,32,49,54,32,122,32,109,32,48,44,57,32,72,32,56,54,32,118,32,
-45,55,32,48,32,48,32,99,32,50,46,55,50,51,44,52,46,54,53,52,32,45,49,46,50,57,52,44,45,50,46,50,50,50,32,48,44,48,32,104,32,49,54,32,118,32,48,32,122,32,109,32,45,49,56,44,50,32,104,32,50,48,32,118,32,
-45,50,48,32,72,32,56,52,32,90,34,10,32,32,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,46,57,57,55,
-50,56,57,57,54,34,32,47,62,10,32,32,32,32,60,47,103,62,10,32,32,60,47,103,62,10,32,32,60,112,97,116,104,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,110,111,110,101,59,115,116,114,111,
-107,101,58,35,101,101,101,101,101,101,59,115,116,114,111,107,101,45,119,105,100,116,104,58,50,59,115,116,114,111,107,101,45,108,105,110,101,99,97,112,58,114,111,117,110,100,59,115,116,114,111,107,101,
-45,108,105,110,101,106,111,105,110,58,114,111,117,110,100,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,
-116,114,111,107,101,45,100,97,115,104,97,114,114,97,121,58,110,111,110,101,34,10,32,32,32,32,32,100,61,34,77,32,51,46,57,56,51,48,53,48,56,44,57,46,57,55,56,56,49,51,54,32,72,32,49,53,46,54,49,52,52,48,
-55,34,10,32,32,32,32,32,105,100,61,34,112,97,116,104,50,48,48,55,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,34,48,34,
-32,47,62,10,60,47,115,118,103,62,10,0,0};
-
-const char* VASTWaveTableEditorComponent::waves_zeros_svg = (const char*) resource_VASTWaveTableEditorComponent_waves_zeros_svg;
-const int VASTWaveTableEditorComponent::waves_zeros_svgSize = 2623;
-
-// JUCER_RESOURCE: waves_random_svg, 2908, "../../Resources/Icons/waves_random.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_waves_random_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,
-70,45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,10,32,32,32,120,109,108,110,115,58,100,99,61,34,104,116,116,112,58,47,47,112,117,114,108,46,111,114,103,47,
-100,99,47,101,108,101,109,101,110,116,115,47,49,46,49,47,34,10,32,32,32,120,109,108,110,115,58,99,99,61,34,104,116,116,112,58,47,47,99,114,101,97,116,105,118,101,99,111,109,109,111,110,115,46,111,114,
-103,47,110,115,35,34,10,32,32,32,120,109,108,110,115,58,114,100,102,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,48,50,47,50,50,45,114,100,102,45,115,121,110,116,
-97,120,45,110,115,35,34,10,32,32,32,120,109,108,110,115,58,115,118,103,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,
-115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,58,115,111,100,105,112,111,100,105,61,34,104,116,116,112,58,47,
-47,115,111,100,105,112,111,100,105,46,115,111,117,114,99,101,102,111,114,103,101,46,110,101,116,47,68,84,68,47,115,111,100,105,112,111,100,105,45,48,46,100,116,100,34,10,32,32,32,120,109,108,110,115,58,
-105,110,107,115,99,97,112,101,61,34,104,116,116,112,58,47,47,119,119,119,46,105,110,107,115,99,97,112,101,46,111,114,103,47,110,97,109,101,115,112,97,99,101,115,47,105,110,107,115,99,97,112,101,34,10,
-32,32,32,119,105,100,116,104,61,34,50,48,112,120,34,10,32,32,32,104,101,105,103,104,116,61,34,50,48,112,120,34,10,32,32,32,118,105,101,119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,10,32,32,32,118,
-101,114,115,105,111,110,61,34,49,46,49,34,10,32,32,32,105,100,61,34,115,118,103,49,50,34,10,32,32,32,115,111,100,105,112,111,100,105,58,100,111,99,110,97,109,101,61,34,119,97,118,101,115,95,114,97,110,
-100,111,109,46,115,118,103,34,10,32,32,32,105,110,107,115,99,97,112,101,58,118,101,114,115,105,111,110,61,34,48,46,57,50,46,51,32,40,50,52,48,53,53,52,54,44,32,50,48,49,56,45,48,51,45,49,49,41,34,62,10,
-32,32,60,109,101,116,97,100,97,116,97,10,32,32,32,32,32,105,100,61,34,109,101,116,97,100,97,116,97,49,54,34,62,10,32,32,32,32,60,114,100,102,58,82,68,70,62,10,32,32,32,32,32,32,60,99,99,58,87,111,114,
-107,10,32,32,32,32,32,32,32,32,32,114,100,102,58,97,98,111,117,116,61,34,34,62,10,32,32,32,32,32,32,32,32,60,100,99,58,102,111,114,109,97,116,62,105,109,97,103,101,47,115,118,103,43,120,109,108,60,47,
-100,99,58,102,111,114,109,97,116,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,121,112,101,10,32,32,32,32,32,32,32,32,32,32,32,114,100,102,58,114,101,115,111,117,114,99,101,61,34,104,116,116,112,58,47,
-47,112,117,114,108,46,111,114,103,47,100,99,47,100,99,109,105,116,121,112,101,47,83,116,105,108,108,73,109,97,103,101,34,32,47,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,105,116,108,101,62,115,116,
-97,116,115,32,91,35,49,49,57,48,93,60,47,100,99,58,116,105,116,108,101,62,10,32,32,32,32,32,32,60,47,99,99,58,87,111,114,107,62,10,32,32,32,32,60,47,114,100,102,58,82,68,70,62,10,32,32,60,47,109,101,116,
-97,100,97,116,97,62,10,32,32,60,115,111,100,105,112,111,100,105,58,110,97,109,101,100,118,105,101,119,10,32,32,32,32,32,112,97,103,101,99,111,108,111,114,61,34,35,57,53,57,53,57,53,34,10,32,32,32,32,32,
-98,111,114,100,101,114,99,111,108,111,114,61,34,35,54,54,54,54,54,54,34,10,32,32,32,32,32,98,111,114,100,101,114,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,111,98,106,101,99,116,116,111,108,
-101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,114,105,100,116,111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,117,105,100,101,116,111,108,101,114,97,110,99,101,61,34,49,
-48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,115,104,97,100,111,119,61,
-34,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,119,105,100,116,104,61,34,51,56,52,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,
-45,104,101,105,103,104,116,61,34,50,48,53,48,34,10,32,32,32,32,32,105,100,61,34,110,97,109,101,100,118,105,101,119,49,52,34,10,32,32,32,32,32,115,104,111,119,103,114,105,100,61,34,102,97,108,115,101,34,
-10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,122,111,111,109,61,34,52,55,46,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,120,61,34,49,46,52,51,55,55,56,53,51,34,10,32,32,32,32,32,
-105,110,107,115,99,97,112,101,58,99,121,61,34,54,46,52,53,57,53,57,56,51,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,120,61,34,45,49,50,34,10,32,32,32,32,32,105,110,
-107,115,99,97,112,101,58,119,105,110,100,111,119,45,121,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,109,97,120,105,109,105,122,101,100,61,34,49,34,10,
-32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,117,114,114,101,110,116,45,108,97,121,101,114,61,34,115,118,103,49,50,34,32,47,62,10,32,32,60,33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,
-107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,
-32,45,45,62,10,32,32,60,116,105,116,108,101,10,32,32,32,32,32,105,100,61,34,116,105,116,108,101,50,34,62,115,116,97,116,115,32,91,35,49,49,57,48,93,60,47,116,105,116,108,101,62,10,32,32,60,100,101,115,
-99,10,32,32,32,32,32,105,100,61,34,100,101,115,99,52,34,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,60,100,101,102,115,10,32,32,32,32,32,
-105,100,61,34,100,101,102,115,54,34,32,47,62,10,32,32,60,103,10,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,52,48,44,45,50,56,51,57,41,34,10,32,32,
-32,32,32,105,100,61,34,68,114,105,98,98,98,108,101,45,76,105,103,104,116,45,80,114,101,118,105,101,119,34,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,
-105,108,108,45,114,117,108,101,58,101,118,101,110,111,100,100,59,115,116,114,111,107,101,58,110,111,110,101,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,59,102,105,108,108,45,111,112,97,99,
-105,116,121,58,48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,60,103,10,32,32,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,44,49,54,48,41,34,10,
-32,32,32,32,32,32,32,105,100,61,34,105,99,111,110,115,34,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,
-58,48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,32,32,60,112,97,116,104,10,32,32,32,32,32,32,32,32,32,115,111,100,105,112,111,100,105,58,110,111,100,101,116,121,112,101,115,61,34,99,99,99,99,99,
-99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,34,10,32,32,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,
-34,48,34,10,32,32,32,32,32,32,32,32,32,105,100,61,34,115,116,97,116,115,45,91,35,49,49,57,48,93,34,10,32,32,32,32,32,32,32,32,32,100,61,34,109,32,49,48,50,44,50,54,56,56,32,118,32,50,32,72,32,56,54,32,
-99,32,45,49,46,49,53,54,44,45,49,46,57,55,49,32,48,46,50,48,54,44,48,46,51,53,32,48,44,48,32,118,32,48,32,48,32,48,32,45,50,32,45,55,32,104,32,49,54,32,122,32,109,32,48,44,57,32,72,32,56,54,32,118,32,
-45,55,32,48,32,48,32,99,32,50,46,55,50,51,44,52,46,54,53,52,32,45,49,46,50,57,52,44,45,50,46,50,50,50,32,48,44,48,32,104,32,49,54,32,118,32,48,32,122,32,109,32,45,49,56,44,50,32,104,32,50,48,32,118,32,
-45,50,48,32,72,32,56,52,32,90,34,10,32,32,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,46,57,57,55,
-50,56,57,57,54,34,32,47,62,10,32,32,32,32,60,47,103,62,10,32,32,60,47,103,62,10,32,32,60,112,97,116,104,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,110,111,110,101,59,115,116,114,111,
-107,101,58,35,102,102,102,102,102,102,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,59,115,116,114,111,107,101,45,108,105,110,101,99,97,112,58,98,117,116,116,59,115,116,114,111,107,101,45,108,
-105,110,101,106,111,105,110,58,109,105,116,101,114,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,116,
-114,111,107,101,45,100,97,115,104,97,114,114,97,121,58,110,111,110,101,34,10,32,32,32,32,32,100,61,34,77,32,50,46,57,50,51,55,50,56,56,44,49,48,46,55,50,48,51,51,57,32,51,46,53,53,57,51,50,50,44,51,46,
-52,49,49,48,49,54,57,32,52,46,51,52,51,50,50,48,51,44,49,54,46,56,50,50,48,51,52,32,53,46,51,51,56,57,56,51,49,44,51,46,52,57,53,55,54,50,55,32,54,46,49,54,53,50,53,52,50,44,49,54,46,53,54,55,55,57,55,
-32,55,46,52,49,53,50,53,52,50,44,51,46,51,56,57,56,51,48,53,32,56,46,52,55,52,53,55,54,51,44,49,54,46,54,49,48,49,54,57,32,57,46,53,53,53,48,56,52,55,44,51,46,51,54,56,54,52,52,49,32,49,48,46,50,55,53,
-52,50,52,44,49,54,46,53,50,53,52,50,52,32,49,49,46,54,57,52,57,49,53,44,51,46,53,51,56,49,51,53,54,32,49,50,46,52,53,55,54,50,55,44,49,54,46,48,49,54,57,52,57,32,49,51,46,52,53,51,51,57,44,51,46,52,53,
-51,51,56,57,56,32,49,52,46,49,57,52,57,49,53,44,49,54,46,51,53,53,57,51,50,32,49,53,46,56,48,53,48,56,53,44,51,46,49,49,52,52,48,54,56,32,49,54,46,53,54,55,55,57,55,44,49,48,46,57,53,51,51,57,32,49,54,
-46,53,48,52,50,51,55,44,49,48,46,56,52,55,52,53,56,34,10,32,32,32,32,32,105,100,61,34,112,97,116,104,50,48,49,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,
-45,99,117,114,118,97,116,117,114,101,61,34,48,34,32,47,62,10,60,47,115,118,103,62,10,0,0};
-
-const char* VASTWaveTableEditorComponent::waves_random_svg = (const char*) resource_VASTWaveTableEditorComponent_waves_random_svg;
-const int VASTWaveTableEditorComponent::waves_random_svgSize = 2908;
-
-// JUCER_RESOURCE: waves_sinc_svg, 3208, "../../Resources/Icons/waves_sinc.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_waves_sinc_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,70,
-45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,10,32,32,32,120,109,108,110,115,58,100,99,61,34,104,116,116,112,58,47,47,112,117,114,108,46,111,114,103,47,100,
-99,47,101,108,101,109,101,110,116,115,47,49,46,49,47,34,10,32,32,32,120,109,108,110,115,58,99,99,61,34,104,116,116,112,58,47,47,99,114,101,97,116,105,118,101,99,111,109,109,111,110,115,46,111,114,103,
-47,110,115,35,34,10,32,32,32,120,109,108,110,115,58,114,100,102,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,48,50,47,50,50,45,114,100,102,45,115,121,110,116,97,
-120,45,110,115,35,34,10,32,32,32,120,109,108,110,115,58,115,118,103,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,
-61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,58,115,111,100,105,112,111,100,105,61,34,104,116,116,112,58,47,47,115,
-111,100,105,112,111,100,105,46,115,111,117,114,99,101,102,111,114,103,101,46,110,101,116,47,68,84,68,47,115,111,100,105,112,111,100,105,45,48,46,100,116,100,34,10,32,32,32,120,109,108,110,115,58,105,110,
-107,115,99,97,112,101,61,34,104,116,116,112,58,47,47,119,119,119,46,105,110,107,115,99,97,112,101,46,111,114,103,47,110,97,109,101,115,112,97,99,101,115,47,105,110,107,115,99,97,112,101,34,10,32,32,32,
-119,105,100,116,104,61,34,50,48,112,120,34,10,32,32,32,104,101,105,103,104,116,61,34,50,48,112,120,34,10,32,32,32,118,105,101,119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,10,32,32,32,118,101,114,
-115,105,111,110,61,34,49,46,49,34,10,32,32,32,105,100,61,34,115,118,103,49,50,34,10,32,32,32,115,111,100,105,112,111,100,105,58,100,111,99,110,97,109,101,61,34,119,97,118,101,115,95,115,105,110,99,46,
-115,118,103,34,10,32,32,32,105,110,107,115,99,97,112,101,58,118,101,114,115,105,111,110,61,34,48,46,57,50,46,51,32,40,50,52,48,53,53,52,54,44,32,50,48,49,56,45,48,51,45,49,49,41,34,62,10,32,32,60,109,
-101,116,97,100,97,116,97,10,32,32,32,32,32,105,100,61,34,109,101,116,97,100,97,116,97,49,54,34,62,10,32,32,32,32,60,114,100,102,58,82,68,70,62,10,32,32,32,32,32,32,60,99,99,58,87,111,114,107,10,32,32,
-32,32,32,32,32,32,32,114,100,102,58,97,98,111,117,116,61,34,34,62,10,32,32,32,32,32,32,32,32,60,100,99,58,102,111,114,109,97,116,62,105,109,97,103,101,47,115,118,103,43,120,109,108,60,47,100,99,58,102,
-111,114,109,97,116,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,121,112,101,10,32,32,32,32,32,32,32,32,32,32,32,114,100,102,58,114,101,115,111,117,114,99,101,61,34,104,116,116,112,58,47,47,112,117,114,
-108,46,111,114,103,47,100,99,47,100,99,109,105,116,121,112,101,47,83,116,105,108,108,73,109,97,103,101,34,32,47,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,105,116,108,101,62,115,116,97,116,115,32,
-91,35,49,49,57,48,93,60,47,100,99,58,116,105,116,108,101,62,10,32,32,32,32,32,32,60,47,99,99,58,87,111,114,107,62,10,32,32,32,32,60,47,114,100,102,58,82,68,70,62,10,32,32,60,47,109,101,116,97,100,97,116,
-97,62,10,32,32,60,115,111,100,105,112,111,100,105,58,110,97,109,101,100,118,105,101,119,10,32,32,32,32,32,112,97,103,101,99,111,108,111,114,61,34,35,57,53,57,53,57,53,34,10,32,32,32,32,32,98,111,114,100,
-101,114,99,111,108,111,114,61,34,35,54,54,54,54,54,54,34,10,32,32,32,32,32,98,111,114,100,101,114,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,111,98,106,101,99,116,116,111,108,101,114,97,110,
-99,101,61,34,49,48,34,10,32,32,32,32,32,103,114,105,100,116,111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,117,105,100,101,116,111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,
-32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,115,104,97,100,111,119,61,34,50,34,10,32,
-32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,119,105,100,116,104,61,34,51,56,52,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,104,101,105,
-103,104,116,61,34,50,48,53,48,34,10,32,32,32,32,32,105,100,61,34,110,97,109,101,100,118,105,101,119,49,52,34,10,32,32,32,32,32,115,104,111,119,103,114,105,100,61,34,102,97,108,115,101,34,10,32,32,32,32,
-32,105,110,107,115,99,97,112,101,58,122,111,111,109,61,34,52,55,46,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,120,61,34,49,46,52,51,55,55,56,53,51,34,10,32,32,32,32,32,105,110,107,115,
-99,97,112,101,58,99,121,61,34,54,46,52,53,57,53,57,56,51,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,120,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,
-112,101,58,119,105,110,100,111,119,45,121,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,109,97,120,105,109,105,122,101,100,61,34,49,34,10,32,32,32,32,
-32,105,110,107,115,99,97,112,101,58,99,117,114,114,101,110,116,45,108,97,121,101,114,61,34,115,118,103,49,50,34,10,32,32,32,32,32,115,104,111,119,103,117,105,100,101,115,61,34,102,97,108,115,101,34,32,
-47,62,10,32,32,60,33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,
-105,97,110,99,111,100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,60,116,105,116,108,101,10,32,32,32,32,32,105,100,61,34,116,105,116,108,101,50,34,62,115,116,97,116,115,32,
-91,35,49,49,57,48,93,60,47,116,105,116,108,101,62,10,32,32,60,100,101,115,99,10,32,32,32,32,32,105,100,61,34,100,101,115,99,52,34,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,
-46,60,47,100,101,115,99,62,10,32,32,60,100,101,102,115,10,32,32,32,32,32,105,100,61,34,100,101,102,115,54,34,32,47,62,10,32,32,60,103,10,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,116,114,
-97,110,115,108,97,116,101,40,45,49,52,48,44,45,50,56,51,57,41,34,10,32,32,32,32,32,105,100,61,34,68,114,105,98,98,98,108,101,45,76,105,103,104,116,45,80,114,101,118,105,101,119,34,10,32,32,32,32,32,115,
-116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,114,117,108,101,58,101,118,101,110,111,100,100,59,115,116,114,111,107,101,58,110,111,110,101,59,115,116,114,111,
-107,101,45,119,105,100,116,104,58,49,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,60,103,10,32,32,32,32,32,32,32,116,114,97,110,115,102,111,114,
-109,61,34,116,114,97,110,115,108,97,116,101,40,53,54,44,49,54,48,41,34,10,32,32,32,32,32,32,32,105,100,61,34,105,99,111,110,115,34,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,
-35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,46,57,57,55,50,56,57,57,54,34,62,10,32,32,32,32,32,32,60,112,97,116,104,10,32,32,32,32,32,32,32,32,32,115,111,100,105,112,
-111,100,105,58,110,111,100,101,116,121,112,101,115,61,34,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,99,34,10,32,32,32,32,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,
-111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,34,48,34,10,32,32,32,32,32,32,32,32,32,105,100,61,34,115,116,97,116,115,45,91,35,49,49,57,48,93,34,10,32,32,32,32,32,32,32,32,32,
-100,61,34,109,32,49,48,50,44,50,54,56,56,32,118,32,50,32,72,32,56,54,32,99,32,45,49,46,49,53,54,44,45,49,46,57,55,49,32,48,46,50,48,54,44,48,46,51,53,32,48,44,48,32,118,32,48,32,48,32,48,32,45,50,32,45,
-55,32,104,32,49,54,32,122,32,109,32,48,44,57,32,72,32,56,54,32,118,32,45,55,32,48,32,48,32,99,32,50,46,55,50,51,44,52,46,54,53,52,32,45,49,46,50,57,52,44,45,50,46,50,50,50,32,48,44,48,32,104,32,49,54,
-32,118,32,48,32,122,32,109,32,45,49,56,44,50,32,104,32,50,48,32,118,32,45,50,48,32,72,32,56,52,32,90,34,10,32,32,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,
-102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,46,57,57,55,50,56,57,57,54,34,32,47,62,10,32,32,32,32,60,47,103,62,10,32,32,60,47,103,62,10,32,32,60,112,97,116,104,10,32,32,32,32,32,115,116,
-121,108,101,61,34,102,105,108,108,58,110,111,110,101,59,115,116,114,111,107,101,58,35,102,102,102,102,102,102,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,59,115,116,114,111,107,101,45,108,
-105,110,101,99,97,112,58,98,117,116,116,59,115,116,114,111,107,101,45,108,105,110,101,106,111,105,110,58,109,105,116,101,114,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,
-59,115,116,114,111,107,101,45,100,97,115,104,97,114,114,97,121,58,110,111,110,101,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,34,10,32,32,32,32,32,100,61,34,109,32,49,54,46,54,49,48,
-54,52,55,44,49,49,46,49,48,49,54,57,53,32,99,32,48,44,48,32,51,101,45,54,44,48,46,50,55,53,52,50,32,45,48,46,51,55,49,53,51,44,49,46,53,56,56,57,56,51,32,45,48,46,51,55,49,53,51,49,44,49,46,51,49,51,53,
-53,57,32,45,49,46,50,50,48,55,52,54,44,45,48,46,54,49,52,52,48,54,32,45,49,46,57,49,48,55,51,50,44,45,51,46,56,55,55,49,49,56,55,32,45,48,46,54,56,57,57,56,54,44,45,51,46,50,54,50,55,49,49,57,32,45,49,
-46,51,55,57,57,55,50,44,51,46,49,51,53,53,57,51,55,32,45,49,46,57,50,56,52,50,51,44,54,46,51,49,51,53,53,57,55,32,45,48,46,53,52,56,52,53,44,51,46,49,55,55,57,54,54,32,45,49,46,51,52,52,53,56,56,44,45,
-51,46,50,50,48,51,51,57,32,45,49,46,51,52,52,53,56,56,44,45,51,46,50,50,48,51,51,57,32,76,32,49,48,46,53,53,57,57,57,57,44,54,46,53,48,52,50,51,55,51,32,67,32,57,46,57,49,54,50,56,49,50,44,45,48,46,53,
-49,54,49,50,52,48,51,32,56,46,54,56,52,54,53,49,56,44,49,49,46,54,55,51,55,50,56,32,56,46,54,56,52,54,53,49,56,44,49,49,46,54,55,51,55,50,56,32,99,32,48,44,48,32,45,49,46,49,51,50,50,56,53,50,44,54,46,
-56,52,51,50,50,49,32,45,49,46,54,50,55,54,54,44,51,46,51,50,54,50,55,50,32,67,32,54,46,53,54,49,54,49,55,49,44,49,49,46,52,56,51,48,53,49,32,54,46,50,57,54,50,51,55,56,44,53,46,57,49,49,48,49,54,57,32,
-53,46,54,48,54,50,53,49,53,44,57,46,48,54,55,55,57,54,54,32,52,46,57,49,54,50,54,53,50,44,49,50,46,50,50,52,53,55,54,32,52,46,56,57,56,53,55,51,50,44,49,50,46,50,50,52,53,55,54,32,52,46,56,57,56,53,55,
-51,50,44,49,50,46,50,50,52,53,55,54,32,99,32,48,44,48,32,45,48,46,56,51,49,55,57,50,52,44,50,46,55,53,51,56,56,56,32,45,49,46,50,51,56,52,51,54,57,44,48,46,54,51,53,53,57,52,32,76,32,51,46,51,48,54,50,
-57,55,50,44,49,49,46,48,49,54,57,52,57,34,10,32,32,32,32,32,105,100,61,34,112,97,116,104,50,48,49,53,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,
-118,97,116,117,114,101,61,34,48,34,10,32,32,32,32,32,115,111,100,105,112,111,100,105,58,110,111,100,101,116,121,112,101,115,61,34,99,99,115,115,99,115,99,115,115,99,115,99,34,32,47,62,10,60,47,115,118,
-103,62,10,0,0};
-
-const char* VASTWaveTableEditorComponent::waves_sinc_svg = (const char*) resource_VASTWaveTableEditorComponent_waves_sinc_svg;
-const int VASTWaveTableEditorComponent::waves_sinc_svgSize = 3208;
-
-// JUCER_RESOURCE: arc_connect_svg, 3051, "../../Resources/Icons/arc_connect.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_arc_connect_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,
-70,45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,10,32,32,32,120,109,108,110,115,58,100,99,61,34,104,116,116,112,58,47,47,112,117,114,108,46,111,114,103,47,
-100,99,47,101,108,101,109,101,110,116,115,47,49,46,49,47,34,10,32,32,32,120,109,108,110,115,58,99,99,61,34,104,116,116,112,58,47,47,99,114,101,97,116,105,118,101,99,111,109,109,111,110,115,46,111,114,
-103,47,110,115,35,34,10,32,32,32,120,109,108,110,115,58,114,100,102,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,48,50,47,50,50,45,114,100,102,45,115,121,110,116,
-97,120,45,110,115,35,34,10,32,32,32,120,109,108,110,115,58,115,118,103,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,
-115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,58,115,111,100,105,112,111,100,105,61,34,104,116,116,112,58,47,
-47,115,111,100,105,112,111,100,105,46,115,111,117,114,99,101,102,111,114,103,101,46,110,101,116,47,68,84,68,47,115,111,100,105,112,111,100,105,45,48,46,100,116,100,34,10,32,32,32,120,109,108,110,115,58,
-105,110,107,115,99,97,112,101,61,34,104,116,116,112,58,47,47,119,119,119,46,105,110,107,115,99,97,112,101,46,111,114,103,47,110,97,109,101,115,112,97,99,101,115,47,105,110,107,115,99,97,112,101,34,10,
-32,32,32,119,105,100,116,104,61,34,50,48,112,120,34,10,32,32,32,104,101,105,103,104,116,61,34,50,48,112,120,34,10,32,32,32,118,105,101,119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,10,32,32,32,118,
-101,114,115,105,111,110,61,34,49,46,49,34,10,32,32,32,105,100,61,34,115,118,103,49,50,34,10,32,32,32,115,111,100,105,112,111,100,105,58,100,111,99,110,97,109,101,61,34,97,114,99,95,99,111,110,110,101,
-99,116,46,115,118,103,34,10,32,32,32,105,110,107,115,99,97,112,101,58,118,101,114,115,105,111,110,61,34,48,46,57,50,46,51,32,40,50,52,48,53,53,52,54,44,32,50,48,49,56,45,48,51,45,49,49,41,34,62,10,32,
-32,60,109,101,116,97,100,97,116,97,10,32,32,32,32,32,105,100,61,34,109,101,116,97,100,97,116,97,49,54,34,62,10,32,32,32,32,60,114,100,102,58,82,68,70,62,10,32,32,32,32,32,32,60,99,99,58,87,111,114,107,
-10,32,32,32,32,32,32,32,32,32,114,100,102,58,97,98,111,117,116,61,34,34,62,10,32,32,32,32,32,32,32,32,60,100,99,58,102,111,114,109,97,116,62,105,109,97,103,101,47,115,118,103,43,120,109,108,60,47,100,
-99,58,102,111,114,109,97,116,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,121,112,101,10,32,32,32,32,32,32,32,32,32,32,32,114,100,102,58,114,101,115,111,117,114,99,101,61,34,104,116,116,112,58,47,47,
-112,117,114,108,46,111,114,103,47,100,99,47,100,99,109,105,116,121,112,101,47,83,116,105,108,108,73,109,97,103,101,34,32,47,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,105,116,108,101,62,115,116,97,
-116,115,32,91,35,49,49,57,48,93,60,47,100,99,58,116,105,116,108,101,62,10,32,32,32,32,32,32,60,47,99,99,58,87,111,114,107,62,10,32,32,32,32,60,47,114,100,102,58,82,68,70,62,10,32,32,60,47,109,101,116,
-97,100,97,116,97,62,10,32,32,60,115,111,100,105,112,111,100,105,58,110,97,109,101,100,118,105,101,119,10,32,32,32,32,32,112,97,103,101,99,111,108,111,114,61,34,35,57,53,57,53,57,53,34,10,32,32,32,32,32,
-98,111,114,100,101,114,99,111,108,111,114,61,34,35,54,54,54,54,54,54,34,10,32,32,32,32,32,98,111,114,100,101,114,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,111,98,106,101,99,116,116,111,108,
-101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,114,105,100,116,111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,117,105,100,101,116,111,108,101,114,97,110,99,101,61,34,49,
-48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,115,104,97,100,111,119,61,
-34,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,119,105,100,116,104,61,34,51,56,52,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,
-45,104,101,105,103,104,116,61,34,50,48,53,48,34,10,32,32,32,32,32,105,100,61,34,110,97,109,101,100,118,105,101,119,49,52,34,10,32,32,32,32,32,115,104,111,119,103,114,105,100,61,34,102,97,108,115,101,34,
-10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,122,111,111,109,61,34,54,54,46,55,53,48,56,56,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,120,61,34,56,46,52,53,50,56,50,52,53,34,10,32,
-32,32,32,32,105,110,107,115,99,97,112,101,58,99,121,61,34,55,46,52,48,51,56,54,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,120,61,34,45,49,50,34,10,32,32,32,
-32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,121,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,109,97,120,105,109,105,122,101,100,
-61,34,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,117,114,114,101,110,116,45,108,97,121,101,114,61,34,115,118,103,49,50,34,32,47,62,10,32,32,60,33,45,45,32,71,101,110,101,114,97,116,111,
-114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,99,111,100,105,110,103,46,99,111,109,47,115,107,
-101,116,99,104,32,45,45,62,10,32,32,60,116,105,116,108,101,10,32,32,32,32,32,105,100,61,34,116,105,116,108,101,50,34,62,115,116,97,116,115,32,91,35,49,49,57,48,93,60,47,116,105,116,108,101,62,10,32,32,
-60,100,101,115,99,10,32,32,32,32,32,105,100,61,34,100,101,115,99,52,34,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,60,100,101,102,115,10,
-32,32,32,32,32,105,100,61,34,100,101,102,115,54,34,32,47,62,10,32,32,60,103,10,32,32,32,32,32,105,100,61,34,103,56,50,56,34,10,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,109,97,116,114,105,
-120,40,48,46,56,52,50,57,49,51,54,49,44,48,44,48,44,48,46,55,52,54,54,56,49,56,52,44,45,48,46,49,56,55,55,48,48,52,52,44,51,46,51,56,49,55,49,51,52,41,34,10,32,32,32,32,32,115,116,121,108,101,61,34,115,
-116,114,111,107,101,45,119,105,100,116,104,58,49,46,50,54,48,52,57,51,55,54,34,62,10,32,32,32,32,60,101,108,108,105,112,115,101,10,32,32,32,32,32,32,32,105,100,61,34,112,97,116,104,56,49,57,34,10,32,32,
-32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,46,48,54,53,48,52,48,54,56,59,115,116,114,111,107,101,58,35,
-102,102,102,102,102,102,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,46,50,54,48,52,57,51,55,54,59,115,116,114,111,107,101,45,108,105,110,101,99,97,112,58,114,111,117,110,100,59,115,116,114,
-111,107,101,45,108,105,110,101,106,111,105,110,58,114,111,117,110,100,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,116,114,111,107,101,45,100,97,115,104,97,114,114,
-97,121,58,110,111,110,101,59,115,116,114,111,107,101,45,100,97,115,104,111,102,102,115,101,116,58,50,46,50,48,48,48,48,48,48,53,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,34,10,32,32,
-32,32,32,32,32,114,121,61,34,50,46,50,57,57,53,57,53,49,34,10,32,32,32,32,32,32,32,114,120,61,34,50,46,50,54,50,49,52,50,52,34,10,32,32,32,32,32,32,32,99,121,61,34,49,56,46,53,50,52,51,54,52,34,10,32,
-32,32,32,32,32,32,99,120,61,34,51,46,57,53,53,48,48,52,34,32,47,62,10,32,32,60,47,103,62,10,32,32,60,103,10,32,32,32,32,32,105,100,61,34,103,56,50,56,45,54,34,10,32,32,32,32,32,116,114,97,110,115,102,
-111,114,109,61,34,109,97,116,114,105,120,40,48,46,57,48,55,55,49,55,54,56,44,48,44,48,44,48,46,55,52,54,54,56,49,56,52,44,49,51,46,54,56,51,49,53,51,44,45,49,49,46,52,57,52,52,57,53,41,34,10,32,32,32,
-32,32,115,116,121,108,101,61,34,115,116,114,111,107,101,45,119,105,100,116,104,58,49,46,50,49,52,54,54,53,55,55,34,62,10,32,32,32,32,60,101,108,108,105,112,115,101,10,32,32,32,32,32,32,32,105,100,61,34,
-112,97,116,104,56,49,57,45,49,34,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,46,48,54,53,48,52,
-48,54,56,59,115,116,114,111,107,101,58,35,102,102,102,102,102,102,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,46,50,49,52,54,54,53,55,55,59,115,116,114,111,107,101,45,108,105,110,101,99,97,
-112,58,114,111,117,110,100,59,115,116,114,111,107,101,45,108,105,110,101,106,111,105,110,58,114,111,117,110,100,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,116,114,
-111,107,101,45,100,97,115,104,97,114,114,97,121,58,110,111,110,101,59,115,116,114,111,107,101,45,100,97,115,104,111,102,102,115,101,116,58,50,46,50,48,48,48,48,48,48,53,59,115,116,114,111,107,101,45,111,
-112,97,99,105,116,121,58,49,34,10,32,32,32,32,32,32,32,114,121,61,34,50,46,50,57,57,53,57,53,49,34,10,32,32,32,32,32,32,32,114,120,61,34,50,46,50,54,50,49,52,50,52,34,10,32,32,32,32,32,32,32,99,121,61,
-34,49,56,46,53,50,52,51,54,52,34,10,32,32,32,32,32,32,32,99,120,61,34,51,46,57,53,53,48,48,52,34,32,47,62,10,32,32,60,47,103,62,10,32,32,60,112,97,116,104,10,32,32,32,32,32,115,116,121,108,101,61,34,102,
-105,108,108,58,110,111,110,101,59,115,116,114,111,107,101,58,35,102,102,102,102,102,102,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,46,53,59,115,116,114,111,107,101,45,108,105,110,101,99,97,
-112,58,98,117,116,116,59,115,116,114,111,107,101,45,108,105,110,101,106,111,105,110,58,109,105,116,101,114,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,116,114,111,
-107,101,45,100,97,115,104,97,114,114,97,121,58,110,111,110,101,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,34,10,32,32,32,32,32,100,61,34,109,32,51,46,52,54,48,54,50,56,54,44,49,52,46,
-50,57,50,50,49,32,99,32,48,44,48,32,45,48,46,50,56,52,54,52,48,53,44,45,53,46,57,49,55,53,50,52,57,32,51,46,56,50,48,49,55,52,51,44,45,56,46,52,52,57,51,50,54,55,32,67,32,49,49,46,50,50,51,54,55,54,44,
-51,46,52,49,48,57,54,53,32,49,51,46,56,49,50,53,53,50,44,51,46,48,55,49,51,56,52,50,32,49,51,46,56,49,50,53,53,50,44,51,46,48,55,49,51,56,52,50,34,10,32,32,32,32,32,105,100,61,34,112,97,116,104,52,53,
-53,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,34,48,34,10,32,32,32,32,32,115,111,100,105,112,111,100,105,58,110,
-111,100,101,116,121,112,101,115,61,34,99,115,99,34,32,47,62,10,60,47,115,118,103,62,10,0,0};
-
-const char* VASTWaveTableEditorComponent::arc_connect_svg = (const char*) resource_VASTWaveTableEditorComponent_arc_connect_svg;
-const int VASTWaveTableEditorComponent::arc_connect_svgSize = 3051;
-
-// JUCER_RESOURCE: ramp_connect_svg, 2958, "../../Resources/Icons/ramp_connect.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_ramp_connect_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,85,84,
-70,45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,10,32,32,32,120,109,108,110,115,58,100,99,61,34,104,116,116,112,58,47,47,112,117,114,108,46,111,114,103,47,
-100,99,47,101,108,101,109,101,110,116,115,47,49,46,49,47,34,10,32,32,32,120,109,108,110,115,58,99,99,61,34,104,116,116,112,58,47,47,99,114,101,97,116,105,118,101,99,111,109,109,111,110,115,46,111,114,
-103,47,110,115,35,34,10,32,32,32,120,109,108,110,115,58,114,100,102,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,48,50,47,50,50,45,114,100,102,45,115,121,110,116,
-97,120,45,110,115,35,34,10,32,32,32,120,109,108,110,115,58,115,118,103,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,
-115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,50,48,48,48,47,115,118,103,34,10,32,32,32,120,109,108,110,115,58,115,111,100,105,112,111,100,105,61,34,104,116,116,112,58,47,
-47,115,111,100,105,112,111,100,105,46,115,111,117,114,99,101,102,111,114,103,101,46,110,101,116,47,68,84,68,47,115,111,100,105,112,111,100,105,45,48,46,100,116,100,34,10,32,32,32,120,109,108,110,115,58,
-105,110,107,115,99,97,112,101,61,34,104,116,116,112,58,47,47,119,119,119,46,105,110,107,115,99,97,112,101,46,111,114,103,47,110,97,109,101,115,112,97,99,101,115,47,105,110,107,115,99,97,112,101,34,10,
-32,32,32,119,105,100,116,104,61,34,50,48,112,120,34,10,32,32,32,104,101,105,103,104,116,61,34,50,48,112,120,34,10,32,32,32,118,105,101,119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,10,32,32,32,118,
-101,114,115,105,111,110,61,34,49,46,49,34,10,32,32,32,105,100,61,34,115,118,103,49,50,34,10,32,32,32,115,111,100,105,112,111,100,105,58,100,111,99,110,97,109,101,61,34,114,97,109,112,95,99,111,110,110,
-101,99,116,46,115,118,103,34,10,32,32,32,105,110,107,115,99,97,112,101,58,118,101,114,115,105,111,110,61,34,48,46,57,50,46,51,32,40,50,52,48,53,53,52,54,44,32,50,48,49,56,45,48,51,45,49,49,41,34,62,10,
-32,32,60,109,101,116,97,100,97,116,97,10,32,32,32,32,32,105,100,61,34,109,101,116,97,100,97,116,97,49,54,34,62,10,32,32,32,32,60,114,100,102,58,82,68,70,62,10,32,32,32,32,32,32,60,99,99,58,87,111,114,
-107,10,32,32,32,32,32,32,32,32,32,114,100,102,58,97,98,111,117,116,61,34,34,62,10,32,32,32,32,32,32,32,32,60,100,99,58,102,111,114,109,97,116,62,105,109,97,103,101,47,115,118,103,43,120,109,108,60,47,
-100,99,58,102,111,114,109,97,116,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,121,112,101,10,32,32,32,32,32,32,32,32,32,32,32,114,100,102,58,114,101,115,111,117,114,99,101,61,34,104,116,116,112,58,47,
-47,112,117,114,108,46,111,114,103,47,100,99,47,100,99,109,105,116,121,112,101,47,83,116,105,108,108,73,109,97,103,101,34,32,47,62,10,32,32,32,32,32,32,32,32,60,100,99,58,116,105,116,108,101,62,115,116,
-97,116,115,32,91,35,49,49,57,48,93,60,47,100,99,58,116,105,116,108,101,62,10,32,32,32,32,32,32,60,47,99,99,58,87,111,114,107,62,10,32,32,32,32,60,47,114,100,102,58,82,68,70,62,10,32,32,60,47,109,101,116,
-97,100,97,116,97,62,10,32,32,60,115,111,100,105,112,111,100,105,58,110,97,109,101,100,118,105,101,119,10,32,32,32,32,32,112,97,103,101,99,111,108,111,114,61,34,35,57,53,57,53,57,53,34,10,32,32,32,32,32,
-98,111,114,100,101,114,99,111,108,111,114,61,34,35,54,54,54,54,54,54,34,10,32,32,32,32,32,98,111,114,100,101,114,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,111,98,106,101,99,116,116,111,108,
-101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,114,105,100,116,111,108,101,114,97,110,99,101,61,34,49,48,34,10,32,32,32,32,32,103,117,105,100,101,116,111,108,101,114,97,110,99,101,61,34,49,
-48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,111,112,97,99,105,116,121,61,34,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,112,97,103,101,115,104,97,100,111,119,61,
-34,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,119,105,100,116,104,61,34,51,56,52,48,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,
-45,104,101,105,103,104,116,61,34,50,48,53,48,34,10,32,32,32,32,32,105,100,61,34,110,97,109,101,100,118,105,101,119,49,52,34,10,32,32,32,32,32,115,104,111,119,103,114,105,100,61,34,102,97,108,115,101,34,
-10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,122,111,111,109,61,34,54,54,46,55,53,48,56,56,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,120,61,34,56,46,52,53,50,56,50,52,53,34,10,32,
-32,32,32,32,105,110,107,115,99,97,112,101,58,99,121,61,34,55,46,52,48,51,56,54,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,120,61,34,45,49,50,34,10,32,32,32,
-32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,121,61,34,45,49,50,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,119,105,110,100,111,119,45,109,97,120,105,109,105,122,101,100,
-61,34,49,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,117,114,114,101,110,116,45,108,97,121,101,114,61,34,115,118,103,49,50,34,10,32,32,32,32,32,115,104,111,119,103,117,105,100,101,115,61,
-34,102,97,108,115,101,34,32,47,62,10,32,32,60,33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,
-119,119,46,98,111,104,101,109,105,97,110,99,111,100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,60,116,105,116,108,101,10,32,32,32,32,32,105,100,61,34,116,105,116,108,101,
-50,34,62,115,116,97,116,115,32,91,35,49,49,57,48,93,60,47,116,105,116,108,101,62,10,32,32,60,100,101,115,99,10,32,32,32,32,32,105,100,61,34,100,101,115,99,52,34,62,67,114,101,97,116,101,100,32,119,105,
-116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,60,100,101,102,115,10,32,32,32,32,32,105,100,61,34,100,101,102,115,54,34,32,47,62,10,32,32,60,103,10,32,32,32,32,32,105,100,61,34,103,
-56,50,56,34,10,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,109,97,116,114,105,120,40,48,46,56,52,50,57,49,51,54,49,44,48,44,48,44,48,46,55,52,54,54,56,49,56,52,44,45,48,46,49,56,55,55,48,48,
-52,52,44,51,46,51,56,49,55,49,51,52,41,34,10,32,32,32,32,32,115,116,121,108,101,61,34,115,116,114,111,107,101,45,119,105,100,116,104,58,49,46,50,54,48,52,57,51,55,54,34,62,10,32,32,32,32,60,101,108,108,
-105,112,115,101,10,32,32,32,32,32,32,32,105,100,61,34,112,97,116,104,56,49,57,34,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,102,102,59,102,105,108,108,45,111,
-112,97,99,105,116,121,58,48,46,48,54,53,48,52,48,54,56,59,115,116,114,111,107,101,58,35,102,102,102,102,102,102,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,46,50,54,48,52,57,51,55,54,59,115,
-116,114,111,107,101,45,108,105,110,101,99,97,112,58,114,111,117,110,100,59,115,116,114,111,107,101,45,108,105,110,101,106,111,105,110,58,114,111,117,110,100,59,115,116,114,111,107,101,45,109,105,116,101,
-114,108,105,109,105,116,58,52,59,115,116,114,111,107,101,45,100,97,115,104,97,114,114,97,121,58,110,111,110,101,59,115,116,114,111,107,101,45,100,97,115,104,111,102,102,115,101,116,58,50,46,50,48,48,48,
-48,48,48,53,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,34,10,32,32,32,32,32,32,32,114,121,61,34,50,46,50,57,57,53,57,53,49,34,10,32,32,32,32,32,32,32,114,120,61,34,50,46,50,54,50,49,
-52,50,52,34,10,32,32,32,32,32,32,32,99,121,61,34,49,56,46,53,50,52,51,54,52,34,10,32,32,32,32,32,32,32,99,120,61,34,51,46,57,53,53,48,48,52,34,32,47,62,10,32,32,60,47,103,62,10,32,32,60,103,10,32,32,32,
-32,32,105,100,61,34,103,56,50,56,45,54,34,10,32,32,32,32,32,116,114,97,110,115,102,111,114,109,61,34,109,97,116,114,105,120,40,48,46,57,48,55,55,49,55,54,56,44,48,44,48,44,48,46,55,52,54,54,56,49,56,52,
-44,49,51,46,54,56,51,49,53,51,44,45,49,49,46,52,57,52,52,57,53,41,34,10,32,32,32,32,32,115,116,121,108,101,61,34,115,116,114,111,107,101,45,119,105,100,116,104,58,49,46,50,49,52,54,54,53,55,55,34,62,10,
-32,32,32,32,60,101,108,108,105,112,115,101,10,32,32,32,32,32,32,32,105,100,61,34,112,97,116,104,56,49,57,45,49,34,10,32,32,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,35,102,102,102,102,
-102,102,59,102,105,108,108,45,111,112,97,99,105,116,121,58,48,46,48,54,53,48,52,48,54,56,59,115,116,114,111,107,101,58,35,102,102,102,102,102,102,59,115,116,114,111,107,101,45,119,105,100,116,104,58,49,
-46,50,49,52,54,54,53,55,55,59,115,116,114,111,107,101,45,108,105,110,101,99,97,112,58,114,111,117,110,100,59,115,116,114,111,107,101,45,108,105,110,101,106,111,105,110,58,114,111,117,110,100,59,115,116,
-114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,116,114,111,107,101,45,100,97,115,104,97,114,114,97,121,58,110,111,110,101,59,115,116,114,111,107,101,45,100,97,115,104,111,102,
-102,115,101,116,58,50,46,50,48,48,48,48,48,48,53,59,115,116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,34,10,32,32,32,32,32,32,32,114,121,61,34,50,46,50,57,57,53,57,53,49,34,10,32,32,32,32,32,
-32,32,114,120,61,34,50,46,50,54,50,49,52,50,52,34,10,32,32,32,32,32,32,32,99,121,61,34,49,56,46,53,50,52,51,54,52,34,10,32,32,32,32,32,32,32,99,120,61,34,51,46,57,53,53,48,48,52,34,32,47,62,10,32,32,60,
-47,103,62,10,32,32,60,112,97,116,104,10,32,32,32,32,32,115,116,121,108,101,61,34,102,105,108,108,58,110,111,110,101,59,115,116,114,111,107,101,58,35,102,102,102,102,102,102,59,115,116,114,111,107,101,
-45,119,105,100,116,104,58,49,46,53,59,115,116,114,111,107,101,45,108,105,110,101,99,97,112,58,98,117,116,116,59,115,116,114,111,107,101,45,108,105,110,101,106,111,105,110,58,109,105,116,101,114,59,115,
-116,114,111,107,101,45,111,112,97,99,105,116,121,58,49,59,115,116,114,111,107,101,45,109,105,116,101,114,108,105,109,105,116,58,52,59,115,116,114,111,107,101,45,100,97,115,104,97,114,114,97,121,58,110,
-111,110,101,34,10,32,32,32,32,32,100,61,34,77,32,53,46,51,48,51,51,48,48,57,44,49,52,46,57,53,49,51,55,55,32,49,53,46,48,52,49,44,52,46,57,55,51,57,56,48,57,32,118,32,48,34,10,32,32,32,32,32,105,100,61,
-34,112,97,116,104,52,53,53,53,34,10,32,32,32,32,32,105,110,107,115,99,97,112,101,58,99,111,110,110,101,99,116,111,114,45,99,117,114,118,97,116,117,114,101,61,34,48,34,32,47,62,10,60,47,115,118,103,62,
-10,0,0};
-
-const char* VASTWaveTableEditorComponent::ramp_connect_svg = (const char*) resource_VASTWaveTableEditorComponent_ramp_connect_svg;
-const int VASTWaveTableEditorComponent::ramp_connect_svgSize = 2958;
-
-// JUCER_RESOURCE: arrow_right_corner_svg, 1715, "../../Resources/Icons/arrow_right_corner.svg"
-static const unsigned char resource_VASTWaveTableEditorComponent_arrow_right_corner_svg[] = { 60,63,120,109,108,32,118,101,114,115,105,111,110,61,34,49,46,48,34,32,101,110,99,111,100,105,110,103,61,34,
-85,84,70,45,56,34,32,115,116,97,110,100,97,108,111,110,101,61,34,110,111,34,63,62,10,60,115,118,103,32,119,105,100,116,104,61,34,50,48,112,120,34,32,104,101,105,103,104,116,61,34,50,48,112,120,34,32,118,
-105,101,119,66,111,120,61,34,48,32,48,32,50,48,32,50,48,34,32,118,101,114,115,105,111,110,61,34,49,46,49,34,32,120,109,108,110,115,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,
-50,48,48,48,47,115,118,103,34,32,120,109,108,110,115,58,120,108,105,110,107,61,34,104,116,116,112,58,47,47,119,119,119,46,119,51,46,111,114,103,47,49,57,57,57,47,120,108,105,110,107,34,62,10,32,32,32,
-32,60,33,45,45,32,71,101,110,101,114,97,116,111,114,58,32,83,107,101,116,99,104,32,51,46,56,46,49,32,40,50,57,54,56,55,41,32,45,32,104,116,116,112,58,47,47,119,119,119,46,98,111,104,101,109,105,97,110,
-99,111,100,105,110,103,46,99,111,109,47,115,107,101,116,99,104,32,45,45,62,10,32,32,32,32,60,116,105,116,108,101,62,97,114,114,111,119,95,114,105,103,104,116,95,99,111,114,110,101,114,32,91,35,50,55,57,
-93,60,47,116,105,116,108,101,62,10,32,32,32,32,60,100,101,115,99,62,67,114,101,97,116,101,100,32,119,105,116,104,32,83,107,101,116,99,104,46,60,47,100,101,115,99,62,10,32,32,32,32,60,100,101,102,115,62,
-60,47,100,101,102,115,62,10,32,32,32,32,60,103,32,105,100,61,34,80,97,103,101,45,49,34,32,115,116,114,111,107,101,61,34,110,111,110,101,34,32,115,116,114,111,107,101,45,119,105,100,116,104,61,34,49,34,
-32,102,105,108,108,61,34,110,111,110,101,34,32,102,105,108,108,45,114,117,108,101,61,34,101,118,101,110,111,100,100,34,62,10,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,68,114,105,98,98,98,108,101,
-45,68,97,114,107,45,80,114,101,118,105,101,119,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,97,110,115,108,97,116,101,40,45,49,56,48,46,48,48,48,48,48,48,44,32,45,54,57,49,57,46,48,48,48,48,
-48,48,41,34,32,102,105,108,108,61,34,35,70,70,70,70,70,70,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,60,103,32,105,100,61,34,105,99,111,110,115,34,32,116,114,97,110,115,102,111,114,109,61,34,116,114,
-97,110,115,108,97,116,101,40,53,54,46,48,48,48,48,48,48,44,32,49,54,48,46,48,48,48,48,48,48,41,34,62,10,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,32,60,112,97,116,104,32,100,61,34,77,49,51,50,44,54,
-55,54,52,32,67,49,51,50,44,54,55,54,51,46,52,52,56,32,49,51,50,46,52,52,56,44,54,55,54,51,32,49,51,51,44,54,55,54,51,32,76,49,51,56,44,54,55,54,51,32,67,49,51,57,46,49,48,53,44,54,55,54,51,32,49,52,48,
-44,54,55,54,51,46,56,57,53,32,49,52,48,44,54,55,54,53,32,76,49,52,48,44,54,55,55,48,32,67,49,52,48,44,54,55,55,48,46,53,53,50,32,49,51,57,46,53,53,50,44,54,55,55,49,32,49,51,57,44,54,55,55,49,32,67,49,
-51,56,46,52,52,56,44,54,55,55,49,32,49,51,56,44,54,55,55,48,46,53,53,50,32,49,51,56,44,54,55,55,48,32,76,49,51,56,44,54,55,54,55,46,54,50,49,32,67,49,51,56,44,54,55,54,55,46,49,55,54,32,49,51,55,46,52,
-54,49,44,54,55,54,54,46,57,53,51,32,49,51,55,46,49,52,54,44,54,55,54,55,46,50,54,56,32,76,49,51,52,46,49,50,49,44,54,55,55,48,46,50,57,51,32,67,49,51,51,46,55,51,49,44,54,55,55,48,46,54,56,51,32,49,51,
-51,46,48,57,56,44,54,55,55,48,46,54,56,51,32,49,51,50,46,55,48,55,44,54,55,55,48,46,50,57,51,32,67,49,51,50,46,51,49,55,44,54,55,54,57,46,57,48,50,32,49,51,50,46,51,49,55,44,54,55,54,57,46,50,54,57,32,
-49,51,50,46,55,48,55,44,54,55,54,56,46,56,55,57,32,76,49,51,53,46,55,51,50,44,54,55,54,53,46,56,53,52,32,67,49,51,54,46,48,52,55,44,54,55,54,53,46,53,51,57,32,49,51,53,46,56,50,52,44,54,55,54,53,32,49,
-51,53,46,51,55,57,44,54,55,54,53,32,76,49,51,51,44,54,55,54,53,32,67,49,51,50,46,52,52,56,44,54,55,54,53,32,49,51,50,44,54,55,54,52,46,53,53,50,32,49,51,50,44,54,55,54,52,32,76,49,51,50,44,54,55,54,52,
-32,90,32,77,49,50,54,44,54,55,54,50,32,67,49,50,54,44,54,55,54,49,46,52,52,56,32,49,50,54,46,52,52,56,44,54,55,54,49,32,49,50,55,44,54,55,54,49,32,76,49,52,49,44,54,55,54,49,32,67,49,52,49,46,53,53,50,
-44,54,55,54,49,32,49,52,50,44,54,55,54,49,46,52,52,56,32,49,52,50,44,54,55,54,50,32,76,49,52,50,44,54,55,55,54,32,67,49,52,50,44,54,55,55,54,46,53,53,50,32,49,52,49,46,53,53,50,44,54,55,55,55,32,49,52,
-49,44,54,55,55,55,32,76,49,51,51,44,54,55,55,55,32,67,49,51,50,46,52,52,56,44,54,55,55,55,32,49,51,50,44,54,55,55,54,46,53,53,50,32,49,51,50,44,54,55,55,54,32,76,49,51,50,44,54,55,55,51,32,67,49,51,50,
-44,54,55,55,49,46,56,57,53,32,49,51,49,46,49,48,53,44,54,55,55,49,32,49,51,48,44,54,55,55,49,32,76,49,50,55,44,54,55,55,49,32,67,49,50,54,46,52,52,56,44,54,55,55,49,32,49,50,54,44,54,55,55,48,46,53,53,
-50,32,49,50,54,44,54,55,55,48,32,76,49,50,54,44,54,55,54,50,32,90,32,77,49,52,52,44,54,55,54,49,32,67,49,52,52,44,54,55,53,57,46,56,57,53,32,49,52,51,46,49,48,53,44,54,55,53,57,32,49,52,50,44,54,55,53,
-57,32,76,49,50,54,44,54,55,53,57,32,67,49,50,52,46,56,57,53,44,54,55,53,57,32,49,50,52,44,54,55,53,57,46,56,57,53,32,49,50,52,44,54,55,54,49,32,76,49,50,52,44,54,55,55,55,32,67,49,50,52,44,54,55,55,56,
-46,49,48,53,32,49,50,52,46,56,57,53,44,54,55,55,57,32,49,50,54,44,54,55,55,57,32,76,49,52,50,44,54,55,55,57,32,67,49,52,51,46,49,48,53,44,54,55,55,57,32,49,52,52,44,54,55,55,56,46,49,48,53,32,49,52,52,
-44,54,55,55,55,32,76,49,52,52,44,54,55,54,49,32,90,34,32,105,100,61,34,97,114,114,111,119,95,114,105,103,104,116,95,99,111,114,110,101,114,45,91,35,50,55,57,93,34,62,60,47,112,97,116,104,62,10,32,32,32,
-32,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,32,32,32,32,60,47,103,62,10,32,32,32,32,60,47,103,62,10,60,47,115,118,103,62,0,0};
-
-const char* VASTWaveTableEditorComponent::arrow_right_corner_svg = (const char*) resource_VASTWaveTableEditorComponent_arrow_right_corner_svg;
-const int VASTWaveTableEditorComponent::arrow_right_corner_svgSize = 1715;
-
-
+VAST_ICON(VASTWaveTableEditorComponent, close)
+VAST_ICON(VASTWaveTableEditorComponent, ramp)
+VAST_ICON(VASTWaveTableEditorComponent, invert)
+VAST_ICON(VASTWaveTableEditorComponent, reverse)
+VAST_ICON(VASTWaveTableEditorComponent, to_editor)
+VAST_ICON(VASTWaveTableEditorComponent, load)
+VAST_ICON(VASTWaveTableEditorComponent, zero_find)
+VAST_ICON(VASTWaveTableEditorComponent, rampconnect)
+VAST_ICON(VASTWaveTableEditorComponent, apply)
+VAST_ICON(VASTWaveTableEditorComponent, generate)
+VAST_ICON(VASTWaveTableEditorComponent, waves_square)
+VAST_ICON(VASTWaveTableEditorComponent, waves_sine)
+VAST_ICON(VASTWaveTableEditorComponent, waves_triangle)
+VAST_ICON(VASTWaveTableEditorComponent, waves_saw)
+VAST_ICON(VASTWaveTableEditorComponent, waves_ramp)
+VAST_ICON(VASTWaveTableEditorComponent, waves_halfsine)
+VAST_ICON(VASTWaveTableEditorComponent, waves_zeros)
+VAST_ICON(VASTWaveTableEditorComponent, waves_random)
+VAST_ICON(VASTWaveTableEditorComponent, waves_sinc)
+VAST_ICON(VASTWaveTableEditorComponent, arc_connect)
+VAST_ICON(VASTWaveTableEditorComponent, ramp_connect)
+VAST_ICON(VASTWaveTableEditorComponent, arrow_right_corner)
 //[EndFile] You can add extra defines here...
 //[/EndFile]
-
+#endif

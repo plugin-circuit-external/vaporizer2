@@ -75,53 +75,62 @@ void VASTSynthesiser::initValues() {
 	const uint8 noLSBValueReceived = 0xff;
 	std::fill_n(lastPressureLowerBitReceivedOnChannel, 16, noLSBValueReceived);
 
-	for (int midiChannel = 0; midiChannel < 16; midiChannel++) { //16 midi channels
+	for (int midiChannel = 0; midiChannel <= 16; midiChannel++) { //16 midi channels, from 1
 		m_fPitchBendZone_smoothed[midiChannel].reset(m_Set->m_nSampleRate, 0.1f);
+		m_fPitchBendZone_smoothed[midiChannel].setCurrentAndTargetValue(0.f);
 		m_fModWheel_smoothed[midiChannel].reset(m_Set->m_nSampleRate, 0.1f);
+		m_fModWheel_smoothed[midiChannel].setCurrentAndTargetValue(0.f);
 	}
+	sustainPedalsDown.clear();
+	std::fill(std::begin(lastTimbreReceivedOnChannel), std::end(lastTimbreReceivedOnChannel), MPEValue());
 }
 
 //==============================================================================
+void VASTSynthesiser::releaseAllKeys() {
+	std::fill(std::begin(m_midiNotesKeyDown), std::end(m_midiNotesKeyDown), false);
+	std::fill(std::begin(m_midiNotesKeyDownTime), std::end(m_midiNotesKeyDownTime), ULong64_t(0));
+	m_midiNotesNumKeyDown = 0;
+	for (auto* voice : voices)
+		if (voice != nullptr) {
+			voice->setKeyDown(false);
+			voice->setSustainPedalDown(false);
+			voice->setSostenutoPedalDown(false);
+		}
+}
+
 VASTSynthesiserVoice* VASTSynthesiser::getVoice(const int index) const
 {
-	const ScopedLock sl(lock);
 	return voices[index];
 }
 
 void VASTSynthesiser::clearVoices()
 {
-	const ScopedLock sl(lock);
 	voices.clear();
 }
 
 VASTSynthesiserVoice* VASTSynthesiser::addVoice(VASTSynthesiserVoice* const newVoice)
 {
-	const ScopedLock sl(lock);
 	newVoice->setCurrentPlaybackSampleRate(sampleRate);
 	return voices.add(newVoice);
 }
 
 void VASTSynthesiser::removeVoice(const int index)
 {
-	const ScopedLock sl(lock);
 	voices.remove(index);
 }
 
 void VASTSynthesiser::clearSounds()
 {
-	const ScopedLock sl(lock);
 	sounds.clear();
 }
 
 juce::SynthesiserSound* VASTSynthesiser::addSound(const juce::SynthesiserSound::Ptr& newSound)
 {
-	const ScopedLock sl(lock);
 	return sounds.add(newSound);
 }
 
 void VASTSynthesiser::removeSound(const int index)
 {
-	const ScopedLock sl(lock);
 	sounds.remove(index);
 }
 
@@ -142,8 +151,7 @@ void VASTSynthesiser::setCurrentPlaybackSampleRate(const double newRate)
 {
 	if (sampleRate != newRate)
 	{
-		const ScopedLock sl(lock);
-		allNotesOff(0, false);
+			allNotesOff(0, false);
 		sampleRate = newRate;
 
 		for (auto* voice : voices) {
@@ -203,24 +211,11 @@ void VASTSynthesiser::renderNextBlock(sRoutingBuffers& routingBuffers,
 					}
 				}
 
-				String outstr = "Old ChordStack: ";
 				for (int i = 0; i < numElementsInArray(m_oldChordStack); ++i) {
 					if (m_oldChordStack[i] == true) {
-						outstr += String(i) + " , ";
 						numOld++;
 					}
 				}
-#ifdef _DEBUG
-				VDBG(outstr);
-
-				outstr = "New ChordStack: ";
-				for (int i = 0; i < numElementsInArray(m_newChordStack); ++i) {
-					if (m_newChordStack[i] == true) {
-						outstr += String(i) + " , ";						
-					}
-				}
-				VDBG(outstr);
-#endif			
 				for (auto* voice : voices) {
                     if (voice == nullptr) {
                         vassertfalse;
@@ -288,19 +283,11 @@ void VASTSynthesiser::renderNextBlock(sRoutingBuffers& routingBuffers,
 
 							handledNote = samePosOldStackMidiNote;
 							((CVASTSingleNote*)voice)->setGlissandoStart(handledNote, false);
-#ifdef _DEBUG
-							outstr = "Transition for voice# " + String(voice->mVoiceNo) + " from " + String(samePosOldStackMidiNote) + " to " + String(voice->getCurrentlyPlayingNote());
-							VDBG(outstr);
-#endif
 						}
 						else {
 							//reset glissando
 							handledNote = voice->getCurrentlyPlayingNote();
 							((CVASTSingleNote*)voice)->setGlissandoStart(handledNote, true);
-#ifdef _DEBUG
-							outstr = "Reset for voice# " + String(voice->mVoiceNo) + " to " + String(voice->getCurrentlyPlayingNote());
-							VDBG(outstr);
-#endif
 						}
 					
 					}
@@ -328,7 +315,6 @@ void VASTSynthesiser::processNextBlock(sRoutingBuffers& routingBuffers,
     auto midiIterator = midiData.findNextSamplePosition (startSample);
 
 	bool firstEvent = true;
-	const ScopedLock sl(lock);
 
     for (; numSamples > 0; ++midiIterator)
     {
@@ -405,7 +391,7 @@ void VASTSynthesiser::renderVoices(sRoutingBuffers& routingBuffers, int startSam
 
 	for (int i = startSample; i < startSample + numSamples; i++) {
 		//do pitch bend
-		for (int midiChannel = 0; midiChannel < 16; midiChannel++) {
+		for (int midiChannel = 0; midiChannel <= 16; midiChannel++) {
 			if (m_fPitchBendZone_smoothed[midiChannel].isSmoothing()) {
 				float l_zoneWheelValueSmoothed = m_fPitchBendZone_smoothed[midiChannel].getNextValue();
 				for (auto* voice : voices) {
@@ -429,7 +415,7 @@ void VASTSynthesiser::renderVoices(sRoutingBuffers& routingBuffers, int startSam
 			}
 		}
 		
-		for (int midiChannel = 0; midiChannel < 16; midiChannel++) {
+		for (int midiChannel = 0; midiChannel <= 16; midiChannel++) {
 			if (m_fModWheel_smoothed[midiChannel].isSmoothing()) { //do mod wheel, nor midi channel sensitive	
 				float l_modWheelPos = m_fModWheel_smoothed[midiChannel].getNextValue();
 
@@ -1533,7 +1519,6 @@ void VASTSynthesiser::noteOn(const int midiChannel,
 	const int midiNoteNumber,
 	const float velocity)
 {
-	const ScopedLock sl(lock);
 	
 	if (m_midiNotesKeyDown[midiNoteNumber] == true) {
 		//is already playing - can happen with MPE
@@ -1933,7 +1918,6 @@ void VASTSynthesiser::noteOff(const int midiChannel,
 	const float velocity,
 	const bool allowTailOff)
 {
-	const ScopedLock sl(lock);
     
 	if (m_midiNotesKeyDown[midiNoteNumber] == true) {
 		m_midiNotesKeyDown[midiNoteNumber] = false;
@@ -1980,7 +1964,6 @@ void VASTSynthesiser::noteOff(const int midiChannel,
 
 void VASTSynthesiser::allNotesOff(const int midiChannel, const bool allowTailOff)
 {
-	const ScopedLock sl(lock);
 
 	for (auto* voice : voices) {
         if (voice == nullptr) {
@@ -1996,11 +1979,11 @@ void VASTSynthesiser::allNotesOff(const int midiChannel, const bool allowTailOff
 	}
 
 	sustainPedalsDown.clear();
+	releaseAllKeys(); //otherwise these keys stay dead
 }
 
 void VASTSynthesiser::handlePitchWheel(const int midiChannel, const int wheelValue) ////0..16384
 {
-	const ScopedLock sl(lock);
 	lastPitchWheelUIValue.store(wheelValue);
 	lastPitchWheelValues[midiChannel].store(wheelValue);
 
@@ -2041,49 +2024,22 @@ void VASTSynthesiser::handleController(const int midiChannel,
 		if (permalink != 0) {
 			float l_modWheelTargetPos = m_fModWheel_smoothed[midiChannel].getTargetValue();
 
-			if (((permalink == 1) && (m_CustomMod1Param == nullptr)) ||
-				((permalink == 2) && (m_CustomMod2Param == nullptr)) ||
-				((permalink == 3) && (m_CustomMod3Param == nullptr)) ||
-				((permalink == 4) && (m_CustomMod4Param == nullptr))) {
-
-				Array<AudioProcessorParameter*> params = myProcessor->getParameters();
-				for (int i = 0; i < params.size(); i++) {
-					if ((permalink == 1) && (params[i]->getName(18).equalsIgnoreCase("Custom modulator 1"))) {
-						m_CustomMod1Param = params[i];
-						break;
-					}
-					if ((permalink == 2) && (params[i]->getName(18).equalsIgnoreCase("Custom modulator 2"))) {
-						m_CustomMod2Param = params[i];
-						break;
-					}
-					if ((permalink == 3) && (params[i]->getName(18).equalsIgnoreCase("Custom modulator 3"))) {
-						m_CustomMod3Param = params[i];
-						break;
-					}
-					if ((permalink == 4) && (params[i]->getName(18).equalsIgnoreCase("Custom modulator 4"))) {
-						m_CustomMod4Param = params[i];
-						break;
-					}
-				}
-			}
-
 			if (permalink == 1) {
-				m_CustomMod1Param->setValueNotifyingHost(l_modWheelTargetPos / 127.f);
+				if (m_CustomMod1Param != nullptr) m_CustomMod1Param->setValueNotifyingHost(l_modWheelTargetPos / 127.f);
 			}
 			else if (permalink == 2) {
-				m_CustomMod2Param->setValueNotifyingHost(l_modWheelTargetPos / 127.f);
+				if (m_CustomMod2Param != nullptr) m_CustomMod2Param->setValueNotifyingHost(l_modWheelTargetPos / 127.f);
 			}
 			else if (permalink == 3) {
-				m_CustomMod3Param->setValueNotifyingHost(l_modWheelTargetPos / 127.f);
+				if (m_CustomMod3Param != nullptr) m_CustomMod3Param->setValueNotifyingHost(l_modWheelTargetPos / 127.f);
 			}
 			else if (permalink == 4) {
-				m_CustomMod4Param->setValueNotifyingHost(l_modWheelTargetPos / 127.f);
+				if (m_CustomMod4Param != nullptr) m_CustomMod4Param->setValueNotifyingHost(l_modWheelTargetPos / 127.f);
 			}
 		}
 	}
 	else {
-		const ScopedLock sl(lock);
-
+	
 		for (auto* voice : voices) {
             if (voice == nullptr) {
                 vassertfalse;
@@ -2105,7 +2061,6 @@ void VASTSynthesiser::handleController(const int midiChannel,
 
 void VASTSynthesiser::handleAftertouch(int midiChannel, int midiNoteNumber, int aftertouchValue)
 {
-	const ScopedLock sl(lock);
 
 	for (auto* voice : voices) { //polyphonic
         if (voice == nullptr) {
@@ -2129,7 +2084,6 @@ void VASTSynthesiser::handleAftertouch(int midiChannel, int midiNoteNumber, int 
 
 void VASTSynthesiser::handleChannelPressure(int midiChannel, int channelPressureValue)
 {
-	const ScopedLock sl(lock);
 
 	for (auto* voice : voices) {
         if (voice == nullptr) {
@@ -2154,7 +2108,6 @@ void VASTSynthesiser::handleChannelPressure(int midiChannel, int channelPressure
 void VASTSynthesiser::handleSustainPedal(int midiChannel, bool isDown)
 {
 	jassert(midiChannel > 0 && midiChannel <= 16);
-	const ScopedLock sl(lock);
 
 	if (isDown)
 	{
@@ -2186,7 +2139,8 @@ void VASTSynthesiser::handleSustainPedal(int midiChannel, bool isDown)
 				continue; //safety
 			}
 
-			if (voice->isPlayingChannel(midiChannel))
+			//a pedal of any channel holds every voice (as in the original), so a voice ends when its own channel's pedal isn't down either
+			if (voice->isPlayingChannel(midiChannel) || !sustainPedalsDown[voice->currentPlayingMidiChannel])
 			{
 				voice->setSustainPedalDown(false);
 
@@ -2202,7 +2156,6 @@ void VASTSynthesiser::handleSustainPedal(int midiChannel, bool isDown)
 void VASTSynthesiser::handleSostenutoPedal(int midiChannel, bool isDown)
 {
 	jassert(midiChannel > 0 && midiChannel <= 16);
-	const ScopedLock sl(lock);
 
 	for (auto* voice : voices)
 	{
@@ -2234,11 +2187,7 @@ void VASTSynthesiser::handleProgramChange(int midiChannel, int programNumber)
 {
 	jassert(midiChannel > 0 && midiChannel <= 16);
 
-	int presetindex = myProcessor->m_presetData.bankProgramGetPresetIndex(myProcessor->m_pVASTXperience.getMidiBank() , programNumber);
-	if (presetindex >= 0) {
-		myProcessor->setCurrentProgram(presetindex); //will set block process
-		VDBG("Program Change " << presetindex);
-	}
+	myProcessor->m_requestedProgram.store(programNumber); //loaded on the main thread
 }
 
 //==============================================================================
@@ -2246,7 +2195,6 @@ VASTSynthesiserVoice* VASTSynthesiser::findFreeVoice(juce::SynthesiserSound* sou
 	int midiChannel, int midiNoteNumber,
 	const bool stealIfNoneAvailable) const
 {
-	const ScopedLock sl(lock);
 
 	for (auto* voice : voices) {
         if (voice == nullptr) {
@@ -2266,6 +2214,16 @@ VASTSynthesiserVoice* VASTSynthesiser::findFreeVoice(juce::SynthesiserSound* sou
 	return nullptr;
 }
 
+namespace {
+	struct VASTVoiceList { //on the stack
+		VASTSynthesiserVoice* voices[C_MAX_POLY];
+		int num = 0;
+		void add(VASTSynthesiserVoice* v) { if (num < C_MAX_POLY) voices[num++] = v; }
+		VASTSynthesiserVoice** begin() { return voices; }
+		VASTSynthesiserVoice** end() { return voices + num; }
+	};
+}
+
 VASTSynthesiserVoice* VASTSynthesiser::findVoiceToSteal(juce::SynthesiserSound* soundToPlay,
 	int /*midiChannel*/, int midiNoteNumber) const
 {
@@ -2281,8 +2239,7 @@ VASTSynthesiserVoice* VASTSynthesiser::findVoiceToSteal(juce::SynthesiserSound* 
 	VASTSynthesiserVoice* top = nullptr; // Highest sounding note, might be sustained, but NOT in release phase
 
 										 // this is a list of voices we can steal, sorted by how long they've been running
-	Array<VASTSynthesiserVoice*> usableVoices;
-	usableVoices.ensureStorageAllocated(voices.size());
+	VASTVoiceList usableVoices;
 
 	for (auto* voice : voices)
 	{
@@ -2371,8 +2328,7 @@ VASTSynthesiserVoice* VASTSynthesiser::findActiveVoiceToSteal(juce::SynthesiserS
 	VASTSynthesiserVoice* top = nullptr; // Highest sounding note, might be sustained, but NOT in release phase
 
 										 // this is a list of voices we can steal, sorted by how long they've been running
-	Array<VASTSynthesiserVoice*> usableVoices;
-	usableVoices.ensureStorageAllocated(voices.size());
+	VASTVoiceList usableVoices;
 
 	for (auto* voice : voices)
 	{

@@ -88,9 +88,6 @@ void CVASTStereoDelay::initParameters() {
 		CVASTParamState::floatSliderTextToValueFunction,
 		false, true, false, false,
 		true);
-
-	// --- zero everything
-	m_dDelayRatio = 0.0; // 1:1
 }
 
 void CVASTStereoDelay::initCompatibilityParameters() {
@@ -116,18 +113,6 @@ void CVASTStereoDelay::parameterChanged(const String& parameterID, float newValu
 		return;
 	}
 	else if (parameterID.startsWith("m_uDelayMode")) {
-		if (newValue == 0.0f) { //pingpong
-			setMode(pingpong); 
-			setDelayRatio(0.5); 
-		}
-		else if (newValue == 1.0f) { //cross
-			setMode(pingpong);
-			setDelayRatio(0.8); 
-		}
-		else if (newValue == 2.0f) { //straight
-			setMode(pingpong);
-			setDelayRatio(0.0); 
-		}
 		update();
 	}
 	else if (parameterID.startsWith("m_bDelaySynch")) {
@@ -181,11 +166,7 @@ void CVASTStereoDelay::releaseResources() {
 void CVASTStereoDelay::init() {
 	initParameters();
 
-	m_LeftDelay.setSampleRate(m_iSampleRate);
-	m_RightDelay.setSampleRate(m_iSampleRate);
 	reset();
-	setMode(pingpong); //pingpong
-	setDelayRatio(0.5); //make configurable?
 	
 	m_fDrywetMod = 1.0f;
 	m_fFeedbackMod = 1.0f;
@@ -216,13 +197,8 @@ void CVASTStereoDelay::prepareToPlay(double , int samplesPerBlock) {
 	//m_iSampleRate is set in useOversampling
 
 	// --- set sample rate first	
-	m_LeftDelay.setSampleRate(m_iSampleRate);
-	m_RightDelay.setSampleRate(m_iSampleRate);
-
-	// --- initialize to 5 sec max delay
-	m_LeftDelay.init(5.0 * m_iSampleRate);
-	m_RightDelay.init(5.0 * m_iSampleRate);
-
+	m_LeftDelay.allocate(m_iSampleRate, 5000.0);
+	m_RightDelay.allocate(m_iSampleRate, 5000.0);
 	m_LeftDelay.setAPF_g(0.1f);
 	m_RightDelay.setAPF_g(0.1f);
 
@@ -249,10 +225,6 @@ void CVASTStereoDelay::prepareToPlay(double , int samplesPerBlock) {
 	update();
 }
 
-inline void CVASTStereoDelay::setMode(MYUINT u) { m_uMode = u; }
-
-inline void CVASTStereoDelay::setDelayRatio(double d) { m_dDelayRatio = d; }
-
 void CVASTStereoDelay::update() {
 	float l_fDelayTime = 0.f;
 	if (*m_bDelaySynch == static_cast<int>(SWITCH::SWITCH_OFF)) {
@@ -265,22 +237,9 @@ void CVASTStereoDelay::update() {
 	if (l_fDelayTime < 0.1f) l_fDelayTime = 0.1f; // minimum
 	if (l_fDelayTime > 5000.0f) l_fDelayTime = 5000.f; // maximum
 
-	if(m_dDelayRatio < 0)
-	{
-		// --- note negation of ratio!
-		m_LeftDelay.setDelay_mSec(-m_dDelayRatio*l_fDelayTime);
-		m_RightDelay.setDelay_mSec(l_fDelayTime);
-	}
-	else if(m_dDelayRatio > 0)
-	{
-		m_LeftDelay.setDelay_mSec(l_fDelayTime);
-		m_RightDelay.setDelay_mSec(m_dDelayRatio*l_fDelayTime);
-	}
-	else
-	{
-		m_LeftDelay.setDelay_mSec(l_fDelayTime);
-		m_RightDelay.setDelay_mSec(l_fDelayTime);
-	}
+	m_LeftDelay.setDelay_mSec(l_fDelayTime);
+	constexpr double ratios[] = { 0.5, 0.8, 1.0 }; // by the mode
+	m_RightDelay.setDelay_mSec(ratios[jlimit(0, 2, int(*m_uDelayMode))] * l_fDelayTime);
 }
 
 void CVASTStereoDelay::processBlock(AudioSampleBuffer& buffer, MidiBuffer& , const int numSamples) {
@@ -355,59 +314,31 @@ void CVASTStereoDelay::processBlock(AudioSampleBuffer& buffer, MidiBuffer& , con
 }
 
 bool CVASTStereoDelay::processAudioFrame(float* pInputBuffer, float* pInputBufferUnfiltered, float* pOutputBuffer, MYUINT , MYUINT )
-{	
-	// --- do the delays
-	//     common components:
-	float dLeftDelayOut = m_LeftDelay.readDelay();
-	float dRightDelayOut = m_RightDelay.readDelay();
+{
+	const float feedback = m_fFeedbackMod * 0.01f;
+	const float backLeft = m_LeftDelay.readDelay() * feedback;
+	const float backRight = m_RightDelay.readDelay() * feedback;
 
-	float dLeftDelayIn = 0.f;
-	float dRightDelayIn = 0.f;
-
-	// --- do the other modes:
-	switch(int(*m_uDelayMode))
-	{
-		// --- NOTE: cross mode sounds identical to ping-pong if
-		//     the input is mono (same signal applied to both)
-		case cross:
-		{
-			// Left Input -> Left Delay; Left Feedback -> Right Delay
-			// Right Input -> Right Delay; Right Feedback -> Left Delay
-			dLeftDelayIn = pInputBuffer[0] + dRightDelayOut*(m_fFeedbackMod * 0.01f);
-			dRightDelayIn = pInputBuffer[1] + dLeftDelayOut*(m_fFeedbackMod * 0.01f);
-			break;
-		}
-		case pingpong:
-		{
-			// Left Input -> Right Delay; Left Feedback -> Right Delay
-			// Right Input -> Left Delay; Right Feedback -> Left Delay
-			dLeftDelayIn = pInputBuffer[1] + dRightDelayOut*(m_fFeedbackMod * 0.01f);
-			dRightDelayIn = pInputBuffer[0] + dLeftDelayOut*(m_fFeedbackMod * 0.01f);
-			break;
-		}
-		case straight:
-		{
-			// Left Input -> Right Delay; Left Feedback -> Left Delay
-			// Right Input -> Left Delay; Right Feedback -> Right Delay
-			dLeftDelayIn = pInputBuffer[0] + dLeftDelayOut * (m_fFeedbackMod * 0.01f);
-			dRightDelayIn = pInputBuffer[1] + dRightDelayOut * (m_fFeedbackMod * 0.01f);
-			break;
-		}
+	float intoLeft = 0.f;
+	float intoRight = 0.f;
+	switch (int(*m_uDelayMode)) {
+	case cross: // each side's echo goes on at the other side
+		intoLeft = pInputBuffer[0] + backRight;
+		intoRight = pInputBuffer[1] + backLeft;
+		break;
+	case pingpong: // and the input as well
+		intoLeft = pInputBuffer[1] + backRight;
+		intoRight = pInputBuffer[0] + backLeft;
+		break;
+	case straight:
+		intoLeft = pInputBuffer[0] + backLeft;
+		intoRight = pInputBuffer[1] + backRight;
+		break;
 	}
 
-	// --- intermediate variables
-	float dLeftOut = 0.0;
-	float dRightOut = 0.0;
-
-	// --- do the delay lines
-	m_LeftDelay.processAudio(&dLeftDelayIn, &dLeftOut);
-	m_RightDelay.processAudio(&dRightDelayIn, &dRightOut);
-
-	// --- form outputs
-	pOutputBuffer[0] = pInputBufferUnfiltered[0] + (float(m_iSoftFade) / float(C_MAX_SOFTFADE)) * m_fDrywetMod * 0.01f * dLeftOut;
-	pOutputBuffer[1] = pInputBufferUnfiltered[1] + (float(m_iSoftFade) / float(C_MAX_SOFTFADE)) * m_fDrywetMod * 0.01f * dRightOut;
-
-	// --- return All OK
+	const float wet = (float(m_iSoftFade) / float(C_MAX_SOFTFADE)) * m_fDrywetMod * 0.01f;
+	pOutputBuffer[0] = pInputBufferUnfiltered[0] + wet * m_LeftDelay.processAudio(intoLeft);
+	pOutputBuffer[1] = pInputBufferUnfiltered[1] + wet * m_RightDelay.processAudio(intoRight);
 	return true;
 }
 

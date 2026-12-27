@@ -76,7 +76,7 @@ VASTSamplerSound::VASTSamplerSound(const juce::String& soundName,
 	data_changed.reset(new AudioBuffer<float>(jmin(2, channels), length)); 
 	data.get()->clear();
 	data_changed.get()->clear();
-	for (int ch = 0; ch < source.getNumChannels(); ch++) {
+	for (int ch = 0; ch < data->getNumChannels(); ch++) {
 		data->copyFrom(ch, 0, source.getReadPointer(ch, 0), length);
 		data_changed->copyFrom(ch, 0, source.getReadPointer(ch, 0), length);
 	}	
@@ -324,16 +324,14 @@ void VASTSamplerSound::getValueTreeState(ValueTree* tree, UndoManager* undoManag
 	tree->setProperty("loopEnd", iLoopEnd, undoManager);
 
 	for (int ch = 0; ch < data->getNumChannels(); ch++) {
-		String nTable = "";
-		nTable.preallocateBytes(data->getNumSamples() * 8);
+		String nTable = String::repeatedString("0", data->getNumSamples() * 8);
 		auto* dest = (char*)nTable.getCharPointer().getAddress();
 
 		for (int n = 0; n < data->getNumSamples(); n++) {
 			float sval = data->getSample(ch, n);			
 			unsigned int* sint = (unsigned int*) &sval;
 			String s1 = String::toHexString(*sint);
-			s1 += String::repeatedString("0", 8 - s1.length());
-			memcpy(dest + n * 8, s1.getCharPointer().getAddress(), 8);
+			memcpy(dest + n * 8 + (8 - s1.length()), s1.getCharPointer().getAddress(), s1.length());
 		}
 		tree->setProperty("audioChannelData" + String(ch), nTable, undoManager);
 	}
@@ -347,6 +345,11 @@ VASTSamplerSound* VASTSamplerSound::getSoundFromTree(ValueTree* tree) { //load /
 	if (l_initial == false) {
 		int channels = tree->getProperty("audioDataChannels");
 		int l_length = tree->getProperty("audioDataLength");
+		if (channels < 1 || l_length < 2) return nullptr; //damaged
+		channels = jmin(channels, 2);
+		for (int ch = 0; ch < channels; ch++)
+			l_length = jmin(l_length, int(tree->getProperty("audioChannelData" + String(ch)).toString().getNumBytesAsUTF8() / 8));
+		if (l_length < 2) return nullptr;
 		AudioSampleBuffer audioBuffer = AudioSampleBuffer(channels, l_length);
 		for (int ch = 0; ch < channels; ch++) {
 			String nTable = tree->getProperty("audioChannelData" + String(ch));
@@ -361,7 +364,7 @@ VASTSamplerSound* VASTSamplerSound::getSoundFromTree(ValueTree* tree) { //load /
 #ifdef _DEBUG
 				jassert(abs(fl) < 6.f);
 #endif
-				audioBuffer.setSample(ch, n, fl);
+				audioBuffer.setSample(ch, n, std::isfinite(fl) ? jlimit(-1000.f, 1000.f, fl) : 0.f);
 				pos += 8;
 			}
 		}
@@ -369,12 +372,14 @@ VASTSamplerSound* VASTSamplerSound::getSoundFromTree(ValueTree* tree) { //load /
 		BigInteger allNotes;
 		allNotes.setRange(0, 128, true);
 		int l_midiRootNote = tree->getProperty("midiRootNote");
+		l_midiRootNote = jlimit(0, 127, l_midiRootNote);
 		double l_sourceSampleRate = tree->getProperty("sourceSampleRate");
+		if (!(l_sourceSampleRate >= 1000.0 && l_sourceSampleRate <= 1000000.0)) l_sourceSampleRate = 44100.0;
 		bool l_hasLoop = tree->getProperty("hasLoop");
 		int l_loopStart = tree->getProperty("loopStart");
 		int l_loopEnd = tree->getProperty("loopEnd");
 		VASTSamplerSound* sound = new VASTSamplerSound(l_name, audioBuffer, l_length, static_cast<int>(l_sourceSampleRate), allNotes, l_midiRootNote);
-		if (l_hasLoop) {
+		if (l_hasLoop && l_loopStart >= 0 && l_loopStart < l_loopEnd && l_loopEnd < l_length) {
 			sound->setLoop(l_loopStart, l_loopEnd);
 			sound->setLoopChanged(l_loopStart, l_loopEnd);
 		}

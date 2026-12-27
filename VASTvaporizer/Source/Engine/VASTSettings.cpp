@@ -27,7 +27,9 @@ CVASTSettings::CVASTSettings(VASTAudioProcessor* processor) : my_processor(proce
 	m_bWriteDebug = false;
 	m_bShallDump = false;
 	m_fPitchBend = 1.0f; //middle
+#if ! VAST_HEADLESS
 	CVASTSettings::loadCustomFonts();
+#endif
 	
 	modMatrixInputState l_inputState{ 0, 0 };
 	bufferInputState.store(l_inputState);
@@ -148,35 +150,19 @@ void CVASTSettings::sendStatusMessage(StringRef pText, int iDisp1, int iDisp2, i
 
 int CVASTSettings::_gettimeofday(struct timeval *tv)
 {
-#ifdef _WINDOWS
-	FILETIME ft;
-	ULong64_t tmpres = 0;
-	//static int tzflag;
-
-	if (NULL != tv)
-	{
-		GetSystemTimeAsFileTime(&ft);
-
-		tmpres |= ft.dwHighDateTime;
-		tmpres <<= 32;
-		tmpres |= ft.dwLowDateTime;
-
-		/*converting file time to unix epoch*/
-		tmpres -= DELTA_EPOCH_IN_MICROSECS;
-		tmpres /= 10;  /*convert into microseconds*/
-		tv->tv_sec = (tmpres / 1000000UL);
-		tv->tv_usec = (tmpres % 1000000UL);
-	}
-#else // MAC
-	gettimeofday(tv, nullptr);
+#if ! VAST_HEADLESS
+	m_playedSeconds = Time::getCurrentTime().toMilliseconds() * 0.001; //the editor's processor never plays
 #endif
-
+	tv->tv_sec = decltype(tv->tv_sec)(m_playedSeconds);
+	tv->tv_usec = decltype(tv->tv_usec)((m_playedSeconds - double(tv->tv_sec)) * 1000000.0);
 	return 0;
 }
 
-void CVASTSettings::setTuning(String tuningFile) {
-	const char* sclFilepath = static_cast<const char*> (tuningFile.toUTF8());
-	long res = m_scale.Read(sclFilepath);
+void CVASTSettings::setTuning(const String& tuning) { //the contents of a .tun file
+	std::istringstream stream(tuning.toStdString());
+	TUN::CStringParser parser;
+	parser.InitStreamReading();
+	long res = tuning.isEmpty() ? 0 : m_scale.Read(stream, parser);
 	if (res != 1) { //1 means OK
 		m_scale.Reset();
 	}
@@ -1001,21 +987,23 @@ float CVASTSettings::driftNoiseFast(int slot)
 	return m_fDriftLfoFast[slot] * c_randdriftm_fast;
 }
 
-//enum class customFonts { OpenSans, OpenSansBold, AlteHaasGrotesk, AlteHaasGroteskBold, SFUIDisplayRegular, SFUIDisplayBold, TradeGothicLT, TradeGothicLTBold };
+#if ! VAST_HEADLESS
+//enum class customFonts { OpenSans, OpenSansBold, Arimo, ArimoBold, InterRegular, InterBold, LibreFranklin, LibreFranklinBold };
 void CVASTSettings::loadCustomFonts() {
 	customFontBuffer[0] = Font(Typeface::createSystemTypefaceFor(BinaryData::OpenSansRegular_ttf, BinaryData::OpenSansRegular_ttfSize));
 	customFontBuffer[1] = Font(Typeface::createSystemTypefaceFor(BinaryData::OpenSansBold_ttf, BinaryData::OpenSansBold_ttfSize));
-	customFontBuffer[2] = Font(Typeface::createSystemTypefaceFor(BinaryData::AlteHaasGroteskRegular_ttf, BinaryData::AlteHaasGroteskRegular_ttfSize));
-	customFontBuffer[3] = Font(Typeface::createSystemTypefaceFor(BinaryData::AlteHaasGroteskBold_ttf, BinaryData::AlteHaasGroteskBold_ttfSize));
-	customFontBuffer[4] = Font(Typeface::createSystemTypefaceFor(BinaryData::SFUIDisplayRegular_ttf, BinaryData::SFUIDisplayRegular_ttfSize));
-	customFontBuffer[5] = Font(Typeface::createSystemTypefaceFor(BinaryData::SFUIDisplayBold_ttf, BinaryData::SFUIDisplayBold_ttfSize));
-	customFontBuffer[6] = Font(Typeface::createSystemTypefaceFor(BinaryData::Trade_Gothic_LT_ttf, BinaryData::Trade_Gothic_LT_ttfSize));
-	customFontBuffer[7] = Font(Typeface::createSystemTypefaceFor(BinaryData::Trade_Gothic_LT_Bold_ttf, BinaryData::Trade_Gothic_LT_Bold_ttfSize));
+	customFontBuffer[2] = Font(Typeface::createSystemTypefaceFor(BinaryData::ArimoRegular_ttf, BinaryData::ArimoRegular_ttfSize));
+	customFontBuffer[3] = Font(Typeface::createSystemTypefaceFor(BinaryData::ArimoBold_ttf, BinaryData::ArimoBold_ttfSize));
+	customFontBuffer[4] = Font(Typeface::createSystemTypefaceFor(BinaryData::InterRegular_ttf, BinaryData::InterRegular_ttfSize));
+	customFontBuffer[5] = Font(Typeface::createSystemTypefaceFor(BinaryData::InterBold_ttf, BinaryData::InterBold_ttfSize));
+	customFontBuffer[6] = Font(Typeface::createSystemTypefaceFor(BinaryData::LibreFranklinRegular_ttf, BinaryData::LibreFranklinRegular_ttfSize));
+	customFontBuffer[7] = Font(Typeface::createSystemTypefaceFor(BinaryData::LibreFranklinBold_ttf, BinaryData::LibreFranklinBold_ttfSize));
 }
 
 Font CVASTSettings::getCustomFont(CVASTSettings::customFonts customFont) {
 	return customFontBuffer[static_cast<int>(customFont)];
 }
+#endif
 
 void CVASTSettings::qFilterCoefficientsInitTables() {
 

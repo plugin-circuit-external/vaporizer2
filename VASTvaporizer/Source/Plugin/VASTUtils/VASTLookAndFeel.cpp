@@ -351,7 +351,7 @@ int VASTLookAndFeel::getTabButtonBestWidth(TabBarButton& button, int tabDepth)
 	float newheight = tabDepth * 0.75f; //more than 52
 	newheight *= mFontSize;
 	font.setSizeAndStyle(newheight, font.getStyleFlags(), 1.0f, 0.0f);
-	int width = font.getStringWidth(button.getButtonText().trim())
+	int width = GlyphArrangement::getStringWidthInt(font, button.getButtonText().trim())
 		+ getTabButtonOverlap(tabDepth) * 2;
 
 	if (auto* extraComponent = button.getExtraComponent())
@@ -693,7 +693,7 @@ void VASTLookAndFeel::drawGroupComponentOutline(Graphics& g, int width, int heig
 		cs = jmin(cs, w * 0.5f, h * 0.5f);
 		auto cs2 = 2.0f * cs;
 
-		auto textW = text.isEmpty() ? 0 : jlimit(0.0f, jmax(0.0f, w - cs2 - textEdgeGap * 2), f.getStringWidth(text) + textEdgeGap * 2.0f);
+		auto textW = text.isEmpty() ? 0 : jlimit(0.0f, jmax(0.0f, w - cs2 - textEdgeGap * 2), GlyphArrangement::getStringWidthInt(f, text) + textEdgeGap * 2.0f);
 		auto textX = cs + textEdgeGap;
 
 		if (position.testFlags(Justification::horizontallyCentred))
@@ -895,7 +895,7 @@ void VASTLookAndFeel::getIdealPopupMenuItemSize(const String& text, const bool i
 
 		//idealHeight = standardMenuItemHeight > 0 ? standardMenuItemHeight : roundToInt(font.getHeight() * 1.4f);
 		idealHeight = roundToInt(font.getHeight() * 1.1f);
-		idealWidth = font.getStringWidth(text) * 1.1f + idealHeight * 2 + 20;
+		idealWidth = GlyphArrangement::getStringWidthInt(font, text) * 1.1f + idealHeight * 2 + 20;
 	}
 }
 

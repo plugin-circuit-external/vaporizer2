@@ -79,14 +79,12 @@ void CVASTWaveTable::copyFrom(const CVASTWaveTable &wavetable) { //copies only t
 			sWaveTablePosition copypos;
 			copypos.dirty = true;
 			copypos.frequencyDomainBuffer = e.frequencyDomainBuffer;
-			copypos.hasFXTable = false;
 			copypos.isInitial = e.isInitial;
 			copypos.maxHarmonics = e.maxHarmonics;
 			copypos.naiveTable = e.naiveTable;
 			copypos.wtPos = e.wtPos;
 			copypos.numWaveTableFreqs = 0;
 			copypos.numWaveTableFreqsBuffer = 0;
-			copypos.naiveTableFX = std::vector<float>{};
 			copypos.naiveTableFXDisplayCopy = std::vector<float>{};
 			copypos.waveTableFreqs = std::vector<sWaveTableFreq>{};
 			copypos.waveTableFreqsBuffer = std::vector<sWaveTableFreq>{};
@@ -136,10 +134,7 @@ void CVASTWaveTable::deleteGeneratedContent() {
 	for (int wtPos = 0; wtPos < wtheader.numPositions.load(); wtPos++) {
 		wtheader.waveTablePositions[wtPos].waveTableFreqsBuffer.clear();
 		wtheader.waveTablePositions[wtPos].numWaveTableFreqsBuffer = 0;
-		wtheader.waveTablePositions[wtPos].hasFXTable = false;
 		wtheader.waveTablePositions[wtPos].naiveTableFXDisplayCopy.clear();
-		wtheader.waveTablePositions[wtPos].naiveTableFX.clear();
-		wtheader.waveTablePositions[wtPos].naiveTableFXDirty = false;
 	}
 };
 
@@ -239,8 +234,14 @@ bool CVASTWaveTable::setValueTreeState(ValueTree* tree, int wtMode) { //load
     m_isBeingUpdated.store(true);
 	clear();
 	wtheader.waveTableName = tree->getProperty("waveTableName");
-	wtheader.numPositions.store(tree->getProperty("numPositions"));
+	const int numPositions = tree->getProperty("numPositions");
+	if (numPositions < 1 || numPositions > C_MAX_NUM_POSITIONS) { //damaged
+		m_isBeingUpdated.store(false);
+		return false;
+	}
+	wtheader.numPositions.store(numPositions);
 	wtheader.waveTablePositions = std::vector<sWaveTablePosition>{};
+	wtheader.waveTablePositions.reserve(numPositions);
 	wtheader.changeCounter.store(0);
 	//positions
 	for (int i = 0; i < wtheader.numPositions.load(); i++) {
@@ -266,6 +267,11 @@ bool CVASTWaveTable::setValueTreeState(ValueTree* tree, int wtMode) { //load
 		if (wtp.isInitial == false) {
 			String nTable = waveTablePositionTree.getProperty("naiveTable"); //Todo "naiveTable"			
 			std::string substring = nTable.toStdString();
+			if (substring.size() < C_WAVE_TABLE_SIZE * 8) { //damaged
+				wtheader.numPositions.store(int(wtheader.waveTablePositions.size()));
+				m_isBeingUpdated.store(false);
+				return false;
+			}
 			int pos = 0;
 			unsigned int sint;
 			for (int n = 0; n < C_WAVE_TABLE_SIZE; n++) {				
@@ -282,10 +288,7 @@ bool CVASTWaveTable::setValueTreeState(ValueTree* tree, int wtMode) { //load
 				//std::chrono::high_resolution_clock::time_point t3 = std::chrono::high_resolution_clock::now();			
 				sint = 0;
 				for (int i = 0; i < 8; i++) {
-					if (charstr[i] >= 'a')
-						sint = sint + ((unsigned int)(charstr[i] - 'a') + 10) * m_pow16[7-i];
-					else 
-						sint = sint + (unsigned int)(charstr[i] - '0') * m_pow16[7-i];
+					sint = sint * 16u + (unsigned int) jmax(0, CharacterFunctions::getHexDigitValue(charstr[i]));
 				}
 
 				//std::chrono::high_resolution_clock::time_point t4 = std::chrono::high_resolution_clock::now();
@@ -294,7 +297,7 @@ bool CVASTWaveTable::setValueTreeState(ValueTree* tree, int wtMode) { //load
 
 				float fl = *(float*)(&sint);
 
-				wtp.naiveTable[n] = fl;
+				wtp.naiveTable[n] = std::isfinite(fl) ? jlimit(-1000.f, 1000.f, fl) : 0.f;
 				pos = pos + 8;
 			}
 		}
@@ -302,9 +305,9 @@ bool CVASTWaveTable::setValueTreeState(ValueTree* tree, int wtMode) { //load
 		//wtp.frequencyDomainBuffer = wavetable.wtheader.waveTablePositions[i].frequencyDomainBuffer; //is dynamic
 		wtp.frequencyDomainBuffer = std::vector<dsp::Complex<float>>(C_WAVE_TABLE_SIZE, 0.f);
 
-		wtp.maxHarmonics = waveTablePositionTree.getProperty("maxHarmonics");
-		wtp.numWaveTableFreqs = waveTablePositionTree.getProperty("numWaveTableFreqs");
-		wtp.wtPos = waveTablePositionTree.getProperty("wtPos");
+		wtp.maxHarmonics = jlimit(0, C_WAVE_TABLE_SIZE / 2, (int) waveTablePositionTree.getProperty("maxHarmonics"));
+		wtp.numWaveTableFreqs = 0; //generated below or at the first use
+		wtp.wtPos = i;
 		wtp.waveTableFreqs = std::vector<sWaveTableFreq>{};
 		
 		/*
@@ -327,7 +330,9 @@ bool CVASTWaveTable::setValueTreeState(ValueTree* tree, int wtMode) { //load
 	for (int i = 0; i < wtheader.numPositions.load(); i++) {
 		if (i != wtheader.waveTablePositions[i].wtPos) return false;
 		//CHANGE!! no longer pregenerate - is done at the end with FX
+		const bool isInitial = wtheader.waveTablePositions[i].isInitial;
         setNaiveTableFast(wtheader.waveTablePositions[i].wtPos, false, wtMode); //dont pregenerate here
+		wtheader.waveTablePositions[i].isInitial = isInitial; //still not to be saved
 	}
 
     m_isBeingUpdated.store(false);
@@ -507,8 +512,7 @@ void CVASTWaveTable::insertEmptyPosition(int wtPos) {
 	float bottomFreq = 0.0f;
 	float topFreq = 1.0f;
 	int maxHarmonic = 0;
-	std::vector<float> emptyTable(C_WAVE_TABLE_SIZE);
-	addWaveTableFreq(wtp.wtPos, C_WAVE_TABLE_SIZE, emptyTable, bottomFreq, topFreq, maxHarmonic, false, false, 0.f, 0, false, wtp.naiveTableFX);
+	addWaveTableFreq(wtp.wtPos, C_WAVE_TABLE_SIZE, VASTTablePool::silence(), bottomFreq, topFreq, maxHarmonic, false, false, 0.f, 0, false);
 }
 
 sWaveTablePosition CVASTWaveTable::emptyPosition() {
@@ -519,10 +523,6 @@ sWaveTablePosition CVASTWaveTable::emptyPosition() {
 	wtp.waveTableFreqsBuffer = std::vector<sWaveTableFreq>{};
 	wtp.waveTableFreqs = std::vector<sWaveTableFreq>{};
 	wtp.naiveTable = std::vector<float>(C_WAVE_TABLE_SIZE, 0.f);
-	wtp.naiveTableFX = std::vector<float>(C_WAVE_TABLE_SIZE, 0.f);
-	wtp.naiveTableFXDisplayCopy = std::vector<float>(C_WAVE_TABLE_SIZE, 0.f);
-	wtp.naiveTableFXDirty = false;
-	wtp.hasFXTable = false;
 	wtp.frequencyDomainBuffer = std::vector<dsp::Complex<float>>(C_WAVE_TABLE_SIZE, 0.f);
 	wtheader.changeCounter+=1;
 	wtp.maxHarmonics = 0;
@@ -546,8 +546,7 @@ void CVASTWaveTable::addPosition() {
 		float bottomFreq = 0.0f;
 		float topFreq = 1.0f;
 		int maxHarmonic = 0;
-		std::vector<float> emptyTable(C_WAVE_TABLE_SIZE);
-		addWaveTableFreq(wtp.wtPos, C_WAVE_TABLE_SIZE, emptyTable, bottomFreq, topFreq, maxHarmonic, false, false, 0.f, 0, false, wtp.naiveTableFX);
+		addWaveTableFreq(wtp.wtPos, C_WAVE_TABLE_SIZE, VASTTablePool::silence(), bottomFreq, topFreq, maxHarmonic, false, false, 0.f, 0, false);
 		//this is not atomic?
 	}
 }
@@ -654,6 +653,18 @@ void CVASTWaveTable::createFreqsIfNeeded(int wtPos, bool preGenerate, int wtMode
 	wtheader.waveTablePositions[wtPos].isInitial = false;
 }
 
+void CVASTWaveTable::createAllFreqs(int wtMode) {
+	for (int wtPos = 0; wtPos < getNumPositions(); wtPos++) {
+		sWaveTablePosition& wtp = wtheader.waveTablePositions[wtPos];
+		if (wtp.dirty) {
+			const bool isInitial = wtp.isInitial;
+			createFreqsIfNeeded(wtPos, false, wtMode);
+			wtp.isInitial = isInitial; //still not to be saved
+		}
+		wtp.waveTableFreqsBuffer.reserve(C_MAX_NUM_FREQS);
+	}
+}
+
 void CVASTWaveTable::setNaiveTableFast(int wtPos, bool preGenerate, int wtMode) {
 	ScopedLock sl(mWavetableChangeLock);
 	// isswtheader.waveTablePositions[wtPos].naiveTable
@@ -713,7 +724,7 @@ bool CVASTWaveTable::validate() {
 				validfreqs++;
 		}
 		for (int wtFreq = 0; wtFreq < wtheader.waveTablePositions[wtPos].waveTableFreqsBuffer.size(); wtFreq++) {
-			if (wtheader.waveTablePositions[wtPos].waveTableFreqsBuffer[wtFreq].waveTableSamples.size() != C_WAVE_TABLE_SIZE) {
+			if (wtheader.waveTablePositions[wtPos].waveTableFreqsBuffer[wtFreq].waveTableSamples.slot == -1) {
 				VDBG("waveTableSamples empty wtPos " << wtPos << " wtFreq " << wtFreq);
 				return false;
 			}
@@ -760,12 +771,12 @@ std::vector<float> CVASTWaveTable::naiveWaveFromWavFile(wavFile* wavfile, int wt
 	return samples;
 }
 
-std::vector<float> CVASTWaveTable::getSyncNaiveWave(std::vector<float> &naive, float paramvalue) {
+void CVASTWaveTable::getSyncNaiveWave(const std::vector<float> &naive, float paramvalue, std::vector<float> &samples) {
 	float l_synclen = C_WAVE_TABLE_SIZE + (256.f / 255.f) * paramvalue;
 	int l_intsynclen = l_synclen;
 	
-	std::vector<float> naiveNew(l_intsynclen);
-	std::vector<float> samples(C_WAVE_TABLE_SIZE);
+	std::vector<float>& naiveNew = m_fxSync;
+	if (naiveNew.size() < size_t(l_intsynclen)) naiveNew.resize(size_t(l_intsynclen)); //not from the audio thread
 
 	bool bNotAllTheSame = false;
 	float lastVal = 0.0f;
@@ -783,7 +794,7 @@ std::vector<float> CVASTWaveTable::getSyncNaiveWave(std::vector<float> &naive, f
 		for (int i = 0; i < C_WAVE_TABLE_SIZE; i++) {
 			samples[i] = 0.0f;
 		}
-		return samples;
+		return;
 	}
 
 	for (int i = 0; i < C_WAVE_TABLE_SIZE; i++) {
@@ -792,7 +803,6 @@ std::vector<float> CVASTWaveTable::getSyncNaiveWave(std::vector<float> &naive, f
 		float fracpart = npos - intpart;
 		samples[i] = (1.0f - fracpart) * naiveNew[intpart % l_intsynclen] + fracpart * (naiveNew[(intpart + 1) % l_intsynclen]);
 	}
-	return samples;
 }
 
 std::vector<float> CVASTWaveTable::calcSyncNaiveWave(int wtPos, int naiveWtPos, float syncQuota) {	
@@ -802,12 +812,11 @@ std::vector<float> CVASTWaveTable::calcSyncNaiveWave(int wtPos, int naiveWtPos, 
 	naive = *getNaiveTable(naiveWtPos);
 	
 	float paramvalue = (wtPos * syncQuota);
-	samples = getSyncNaiveWave(naive, paramvalue);
+	getSyncNaiveWave(naive, paramvalue, samples);
 	return samples;
 }
 
-std::vector<float> CVASTWaveTable::getPWMNaiveWave(std::vector<float> &naive, float paramvalue) {
-	std::vector<float> samples(C_WAVE_TABLE_SIZE);
+void CVASTWaveTable::getPWMNaiveWave(const std::vector<float> &naive, float paramvalue, std::vector<float> &samples) {
 	//compress to that size - the rest shall be zeros
 	float pos = (C_MAX_NUM_POSITIONS - paramvalue); // invert it
 	float size = (float(pos + 1) / float(C_MAX_NUM_POSITIONS + 1)) * float(C_WAVE_TABLE_SIZE);
@@ -822,8 +831,6 @@ std::vector<float> CVASTWaveTable::getPWMNaiveWave(std::vector<float> &naive, fl
 		else
 			samples[i] = 0.f;
 	}
-
-	return samples;
 }
 
 std::vector<float> CVASTWaveTable::calcPWMNaiveWave(int wtPos, int naiveWtPos, float pwmQuota) {
@@ -832,7 +839,7 @@ std::vector<float> CVASTWaveTable::calcPWMNaiveWave(int wtPos, int naiveWtPos, f
 	naive = *getNaiveTable(naiveWtPos);
 
 	float paramvalue = (wtPos * pwmQuota);
-	samples = getPWMNaiveWave(naive, paramvalue);
+	getPWMNaiveWave(naive, paramvalue, samples);
 
 	return samples;
 }
@@ -933,33 +940,34 @@ void CVASTWaveTable::setFreqDomainTables(int wtPos, std::vector<dsp::Complex<flo
 		makeWaveTableFreq(wtPos, C_WAVE_TABLE_SIZE, bottomFreq, topFreq, maxHarmonic, false, 0, false, wtMode, 0.f, 0, 0.f); //add
 	else 
 		makeWaveTableFreq(wtPos, C_WAVE_TABLE_SIZE, bottomFreq, topFreq, maxHarmonic, true, 0, false, wtMode, 0.f, 0, 0.f); //change
-	vassert(wtp->waveTableFreqs[0].waveTableSamples.size() == C_WAVE_TABLE_SIZE);
+	const float* made = m_Set->m_tablePool.get(wtp->waveTableFreqs[0].waveTableSamples);
+	vassert(made != nullptr);
+	std::vector<float> samples(made, made + C_WAVE_TABLE_SIZE);
 
 	//Clip it or normalize it
 	if (clipBins) {
 		for (int i = 0; i < C_WAVE_TABLE_SIZE; i++) {
-			if (wtp->waveTableFreqs[0].waveTableSamples[i] > 1.0f) wtp->waveTableFreqs[0].waveTableSamples[i] = 1.0f;
-			if (wtp->waveTableFreqs[0].waveTableSamples[i] < -1.0f) wtp->waveTableFreqs[0].waveTableSamples[i] = -1.0f;
+			samples[i] = jlimit(-1.0f, 1.0f, samples[i]);
 		}
 	}
 	else { //normalize
 		float fMax = 0.f;
 		for (int i = 0; i < C_WAVE_TABLE_SIZE; i++) {
-			if (abs(wtp->waveTableFreqs[0].waveTableSamples[i]) > fMax)
-				fMax = abs(wtp->waveTableFreqs[0].waveTableSamples[i]);
+			if (abs(samples[i]) > fMax)
+				fMax = abs(samples[i]);
 		}
 		if (fMax != 0.f)
 			for (int i = 0; i < C_WAVE_TABLE_SIZE; i++) {
-				wtp->waveTableFreqs[0].waveTableSamples[i] = wtp->waveTableFreqs[0].waveTableSamples[i] / fMax;
+				samples[i] = samples[i] / fMax;
 			}
 	}
 
-	setNaiveTable(wtPos, wtp->waveTableFreqs[0].waveTableSamples, preGenerate, wtMode); //first freq now has the new naive
+	setNaiveTable(wtPos, samples, preGenerate, wtMode); //first freq now has the new naive
 }
 
 
-void CVASTWaveTable::frequencyDomainBufferFromNaive(int tableLen, const std::vector<float>& naiveTable, std::vector<dsp::Complex<float>>& frequencyDomainBuffer) {
-	std::vector<dsp::Complex<float>> timeBuffer = std::vector<dsp::Complex<float>>(C_WAVE_TABLE_SIZE);
+void CVASTWaveTable::frequencyDomainBufferFromNaive(int tableLen, const std::vector<float>& naiveTable, std::vector<dsp::Complex<float>>& frequencyDomainBuffer, bool whilePlaying) {
+	std::vector<dsp::Complex<float>>& timeBuffer = m_fftIn; //every value is set below
 	int idx;
 	// convert to frequency domain
 	for (idx = 0; idx < tableLen; idx++) {
@@ -978,7 +986,7 @@ void CVASTWaveTable::frequencyDomainBufferFromNaive(int tableLen, const std::vec
 #endif
 		//---------------------------------------------------------------------------------------
 		// EXPENSIVE
-		m_Set->fftSingletonFactory.performFFT(&*timeBuffer.begin(), &*frequencyDomainBuffer.begin(), true); //mufft inverse
+		m_Set->fftSingletonFactory.performFFT(&*timeBuffer.begin(), &*frequencyDomainBuffer.begin(), true, whilePlaying); //mufft inverse
 		
 #ifdef _DEBUG	
 		std::chrono::high_resolution_clock::time_point t2 = std::chrono::high_resolution_clock::now();
@@ -1067,8 +1075,7 @@ void CVASTWaveTable::generateWaveTableFreqsFromTimeDomain(int wtPos, int tableLe
 	if (maxHarmonic == 0) {
 		float bottomFreq = 0.0f; 
 		float topFreq = 1.0f; 
-		//std::vector<float> m_emptyTable(C_WAVE_TABLE_SIZE);
-		addWaveTableFreq(wtPos, tableLen, mc_emptyTable, bottomFreq, topFreq, maxHarmonic, false, false, 0.f, 0, false, wtp->naiveTableFX);
+		addWaveTableFreq(wtPos, tableLen, VASTTablePool::silence(), bottomFreq, topFreq, maxHarmonic, false, false, 0.f, 0, false);
 	}
 	else {
 
@@ -1106,8 +1113,7 @@ void CVASTWaveTable::generateWaveTableFreqsFromTimeDomain(int wtPos, int tableLe
 				//if ((phaseinc >= topFreq/2) && (phaseinc < topFreq))
 				//	makeWaveTableFreq(wave, synclen, tableLen, ar, ai, topFreq, naiveTable, false, 0); //no change create new
 				//else {
-				std::vector<float> empty(0);
-				addWaveTableFreq(wtPos, tableLen, empty, bottomFreq, topFreq, maxHarmonic, false, true, 0.f, 0, false, wtp->naiveTableFX);
+				addWaveTableFreq(wtPos, tableLen, {}, bottomFreq, topFreq, maxHarmonic, false, true, 0.f, 0, false);
 			}
 
 			// prepare for next table
@@ -1140,7 +1146,8 @@ void CVASTWaveTable::wTFX_PASS(std::vector<float>* naive, float paramvalue)
 void CVASTWaveTable::wTFX_BENDP(std::vector<float>* naive, float paramvalue)
 {
 	float lValue = paramvalue * (100.f / 101.f);
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcBend(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, lValue);
 
 }
@@ -1148,42 +1155,48 @@ void CVASTWaveTable::wTFX_BENDP(std::vector<float>* naive, float paramvalue)
 void CVASTWaveTable::wTFX_BENDM(std::vector<float>* naive, float paramvalue)
 {
 	float lValue = paramvalue * (-100.f / 101.f);
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcBend(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, lValue);
 }
 
 void CVASTWaveTable::wTFX_BENDMP(std::vector<float>* naive, float paramvalue)
 {
 	float lValue = (-100.f + (paramvalue * 2.f)) * (100.f / 101.f);
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcBend(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, lValue);
 }
 
 void CVASTWaveTable::wTFX_BLOATP(std::vector<float>* naive, float paramvalue)
 {
 	float lValue = paramvalue * (100.f / 101.f);
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcBloat(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, lValue);
 }
 
 void CVASTWaveTable::wTFX_BLOATM(std::vector<float>* naive, float paramvalue)
 {
 	float lValue = paramvalue * (-100.f / 101.f);
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcBloat(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, lValue);
 }
 
 void CVASTWaveTable::wTFX_BLOATMP(std::vector<float>* naive, float paramvalue)
 {
 	float lValue = (-100.f + (paramvalue * 2.f)) * (100.f / 101.f);
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcBloat(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, lValue);
 }
 
 void CVASTWaveTable::wTFX_DIST(std::vector<float>* naive, float paramvalue)
 {
 	float lValue = paramvalue * (100.f / 101.f);
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	inSamples[1024 - 1] = (inSamples[1024 - 2] + inSamples[1024 + 1]) * 0.5f; //calc middle median
 	inSamples[1024] = (inSamples[1024 - 2] + inSamples[1024 + 1]) * 0.5f; //calc middle median
 	VASTWaveTableEditorComponent::calcBloat(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, lValue);
@@ -1192,22 +1205,24 @@ void CVASTWaveTable::wTFX_DIST(std::vector<float>* naive, float paramvalue)
 void CVASTWaveTable::wTFX_HARDSYNC(std::vector<float>* naive, float paramvalue)
 {
 	float lsyncQuota = abs(paramvalue * 256.f);
-	*naive = getSyncNaiveWave(*naive, lsyncQuota);
+	getSyncNaiveWave(*naive, lsyncQuota, *naive);
 }
 
 void CVASTWaveTable::wTFX_HARDSYNCWNDW(std::vector<float>* naive, float paramvalue)
 {
 	float lsyncQuota = abs(paramvalue * 256.f);
-	*naive = getSyncNaiveWave(*naive, lsyncQuota);
-	std::vector<float> inSamples = *naive;
+	getSyncNaiveWave(*naive, lsyncQuota, *naive);
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcWindow(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, 35.f);
 }
 
 void CVASTWaveTable::wTFX_HARDSYNCMIX(std::vector<float>* naive, float paramvalue)
 {
 	float lsyncQuota = abs(paramvalue * 256.f);
-	std::vector<float> inSamples = *naive;
-	*naive = getSyncNaiveWave(*naive, lsyncQuota);
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
+	getSyncNaiveWave(*naive, lsyncQuota, *naive);
 	FloatVectorOperations::add(&(*naive)[0], &(inSamples)[0], C_WAVE_TABLE_SIZE);
 	juce::Range<float> rng = FloatVectorOperations::findMinAndMax(&(*naive)[0], C_WAVE_TABLE_SIZE);
 	float fMax = abs(rng.getStart()) > abs(rng.getEnd()) ? abs(rng.getStart()) : abs(rng.getEnd());
@@ -1218,20 +1233,24 @@ void CVASTWaveTable::wTFX_HARDSYNCMIX(std::vector<float>* naive, float paramvalu
 void CVASTWaveTable::wTFX_PWM(std::vector<float>* naive, float paramvalue)
 {
 	float lPWMQuota = abs(paramvalue * 0.01f * 250.f);
-	*naive = getPWMNaiveWave(*naive, lPWMQuota);
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
+	getPWMNaiveWave(inSamples, lPWMQuota, *naive);
 }
 
 void CVASTWaveTable::wTFX_FM(std::vector<float>* naive, float paramvalue)
 {
 	float sinPhaseInc = paramvalue * 0.01f * 16.f;
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::frequencyModulate(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, sinPhaseInc);
 }
 
 void CVASTWaveTable::wTFX_FMWNDW(std::vector<float>* naive, float paramvalue)
 {
 	float sinPhaseInc = paramvalue * 0.01f * 16.f;
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::frequencyModulate(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, sinPhaseInc);
 	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcWindow(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, 35.f);
@@ -1240,7 +1259,8 @@ void CVASTWaveTable::wTFX_FMWNDW(std::vector<float>* naive, float paramvalue)
 void CVASTWaveTable::wTFX_FMMIX(std::vector<float>* naive, float paramvalue)
 {
 	float sinPhaseInc = paramvalue * 0.01f * 16.f;
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::frequencyModulate(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, sinPhaseInc);
 	FloatVectorOperations::add(&(*naive)[0], &(inSamples)[0], C_WAVE_TABLE_SIZE); 
 	juce::Range<float> rng = FloatVectorOperations::findMinAndMax(&(*naive)[0], C_WAVE_TABLE_SIZE);
@@ -1251,25 +1271,29 @@ void CVASTWaveTable::wTFX_FMMIX(std::vector<float>* naive, float paramvalue)
 
 void CVASTWaveTable::wTFX_FLIP(std::vector<float>* naive, float paramvalue)
 {
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcFlip(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, paramvalue);
 }
 
 void CVASTWaveTable::wTFX_MIRROR(std::vector<float>* naive, float paramvalue)
 {
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcMirror(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, paramvalue);
 }
 
 void CVASTWaveTable::wTFX_BREED(std::vector<float>* naive, float paramvalue)
 {
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcBreed(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, paramvalue);
 }
 
 void CVASTWaveTable::wTFX_BREEDWNDW(std::vector<float>* naive, float paramvalue)
 {
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcBreed(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, paramvalue);
 	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcWindow(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, 35.f);
@@ -1277,7 +1301,8 @@ void CVASTWaveTable::wTFX_BREEDWNDW(std::vector<float>* naive, float paramvalue)
 
 void CVASTWaveTable::wTFX_BREEDMIX(std::vector<float>* naive, float paramvalue)
 {
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcBreed(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, paramvalue);
 	FloatVectorOperations::add(&(*naive)[0], &(inSamples)[0], C_WAVE_TABLE_SIZE);
 	juce::Range<float> rng = FloatVectorOperations::findMinAndMax(&(*naive)[0], C_WAVE_TABLE_SIZE);
@@ -1288,13 +1313,15 @@ void CVASTWaveTable::wTFX_BREEDMIX(std::vector<float>* naive, float paramvalue)
 
 void CVASTWaveTable::wTFX_BREW(std::vector<float>* naive, float paramvalue)
 {
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcBrew(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, paramvalue);
 }
 
 void CVASTWaveTable::wTFX_BREWWNDW(std::vector<float>* naive, float paramvalue)
 {
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcBrew(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, paramvalue);
 	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcWindow(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, 35.f);
@@ -1303,7 +1330,8 @@ void CVASTWaveTable::wTFX_BREWWNDW(std::vector<float>* naive, float paramvalue)
 
 void CVASTWaveTable::wTFX_BREWMIX(std::vector<float>* naive, float paramvalue)
 {
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcBrew(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, paramvalue);
 	FloatVectorOperations::add(&(*naive)[0], &(inSamples)[0], C_WAVE_TABLE_SIZE);
 	juce::Range<float> rng = FloatVectorOperations::findMinAndMax(&(*naive)[0], C_WAVE_TABLE_SIZE);
@@ -1314,13 +1342,15 @@ void CVASTWaveTable::wTFX_BREWMIX(std::vector<float>* naive, float paramvalue)
 
 void CVASTWaveTable::wTFX_SINCIFY(std::vector<float>* naive, float paramvalue)
 {
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcSincify(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, paramvalue);
 }
 
 void CVASTWaveTable::wTFX_SINCIFYWNDW(std::vector<float>* naive, float paramvalue)
 {
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcSincify(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, paramvalue);
 	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcWindow(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, 35.f);
@@ -1328,7 +1358,8 @@ void CVASTWaveTable::wTFX_SINCIFYWNDW(std::vector<float>* naive, float paramvalu
 
 void CVASTWaveTable::wTFX_SINCIFYMIX(std::vector<float>* naive, float paramvalue)
 {
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcSincify(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, paramvalue);
 	FloatVectorOperations::add(&(*naive)[0], &(inSamples)[0], C_WAVE_TABLE_SIZE);
 	juce::Range<float> rng = FloatVectorOperations::findMinAndMax(&(*naive)[0], C_WAVE_TABLE_SIZE);
@@ -1343,7 +1374,8 @@ void CVASTWaveTable::wTFX_CRUSH(std::vector<float>* naive, float paramvalue)
 	int intpart = pval;
 	float fracpart = pval - intpart;
 
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	for (int i = 0; i < C_WAVE_TABLE_SIZE; i++) {		
 		int n1 = pow(2, intpart) - 1;
 		int n2 = pow(2, intpart + 1) - 1;
@@ -1359,7 +1391,8 @@ void CVASTWaveTable::wTFX_CRUSH(std::vector<float>* naive, float paramvalue)
 
 void CVASTWaveTable::wTFX_SMOOTH(std::vector<float>* naive, float paramvalue)
 {
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	float e = paramvalue / 5.f; //no zero values
 	int r = 0;
 	float s = 2 * e + 1;
@@ -1373,12 +1406,13 @@ void CVASTWaveTable::wTFX_SMOOTH(std::vector<float>* naive, float paramvalue)
 	}
 	juce::Range<float> rng = FloatVectorOperations::findMinAndMax(&(*naive)[0], C_WAVE_TABLE_SIZE);
 	float fMax = abs(rng.getStart()) > abs(rng.getEnd()) ? abs(rng.getStart()) : abs(rng.getEnd());
-	FloatVectorOperations::multiply(&(*naive)[0], 1.f / fMax, C_WAVE_TABLE_SIZE);
+	FloatVectorOperations::multiply(&(*naive)[0], (fMax == 0.f) ? 0.f : 1.f / fMax, C_WAVE_TABLE_SIZE); //the original gives no number for a silent table
 }
 
 void CVASTWaveTable::wTFX_WINDOW(std::vector<float>* naive, float paramvalue)
 {
-	std::vector<float> inSamples = *naive;
+	std::vector<float>& inSamples = m_fxInput;
+	inSamples = *naive;
 	VASTWaveTableEditorComponent::calcWindow(inSamples, *naive, 0, C_WAVE_TABLE_SIZE - 1, paramvalue);
 }
 
@@ -1471,18 +1505,6 @@ int CVASTWaveTable::getChangeCounter() const {
 	return wtheader.changeCounter.load();
 }
 
-void CVASTWaveTable::copyUIFXUpdates() {
-	//ScopedLock sl(mWavetableChangeLock); //CHECK if really needed
-	for (int i = 0; i < getNumPositions(); i++) {
-		if (wtheader.waveTablePositions[i].naiveTableFXDirty) {
-			m_isBeingUpdated.store(true);
-			wtheader.waveTablePositions[i].naiveTableFXDisplayCopy = wtheader.waveTablePositions[i].naiveTableFX;
-			wtheader.waveTablePositions[i].naiveTableFXDirty = false;
-			m_isBeingUpdated.store(false);
-		}
-	}
-}
-
 std::vector<float>* CVASTWaveTable::getNaiveTableWithFXForDisplay(int wtPos, int wtFXType, float wtFXVal, bool forceRecalc) {
 	if (wtPos >= wtheader.waveTablePositions.size()) {
 		vassertfalse; //should not happen!
@@ -1490,9 +1512,7 @@ std::vector<float>* CVASTWaveTable::getNaiveTableWithFXForDisplay(int wtPos, int
 		//return &std::vector<float>(C_WAVE_TABLE_SIZE);
 	}
 	else {
-		if ((wtheader.waveTablePositions[wtPos].hasFXTable) && !forceRecalc)
-			return &wtheader.waveTablePositions[wtPos].naiveTableFXDisplayCopy; //check when FX are turned off!
-		else
+		ignoreUnused(forceRecalc);
 		{
 			//calc ui display
 			//calc fx if not from audio thread
@@ -1537,11 +1557,6 @@ void CVASTWaveTable::makeWaveTableFreq(int wtPos, int len, float bottomFreq, flo
 	float ltopFreq = topFreq;
 	// fill the table in with the needed harmonics
 	// for subsquent tables, float topFreq and remove upper half of harmonics
-	std::vector<float> ar(len);	//is this real amplitude and ai imaginary amplitude?
-	std::vector<float> ai(len);
-
-	std::vector<dsp::Complex<float>> timeBuffer = std::vector<dsp::Complex<float>>(C_WAVE_TABLE_SIZE, 0.0f);
-	std::vector<dsp::Complex<float>> outBuffer = std::vector<dsp::Complex<float>>(C_WAVE_TABLE_SIZE, 0.0f);
 	
 	//***********************************************************
 	std::vector<dsp::Complex<float>>* fdBuffer = &wtp->frequencyDomainBuffer;
@@ -1549,13 +1564,11 @@ void CVASTWaveTable::makeWaveTableFreq(int wtPos, int len, float bottomFreq, flo
 	if (lwtFxType == C_WTFXTYPE_FM)
 		lwtFxType = 0;
 	if (lwtFxType > 0) {
-		wtp->naiveTableFX = wtp->naiveTable; //copy it
+		m_fxTable = wtp->naiveTable; //copy it
 		WTFXFuncPtr fxPtr = getWTFXFuncPtr(wtFxType);
-		(this->*fxPtr)(&wtp->naiveTableFX, wtFxVal);
-		wtp->naiveTableFXDirty = true;
-		wtp->hasFXTable = true;
+		(this->*fxPtr)(&m_fxTable, wtFxVal);
 		fdBuffer = &mc_newBuffer;
-		frequencyDomainBufferFromNaive(C_WAVE_TABLE_SIZE, wtp->naiveTableFX, *fdBuffer);
+		frequencyDomainBufferFromNaive(C_WAVE_TABLE_SIZE, m_fxTable, *fdBuffer, true);
 
 		/*
 		int nmaxHarmonics = C_WAVE_TABLE_SIZE >> 1;
@@ -1574,8 +1587,9 @@ void CVASTWaveTable::makeWaveTableFreq(int wtPos, int len, float bottomFreq, flo
 			lmaxHarmonics = C_WAVE_TABLE_SIZE >> 1;
 		vassert(lmaxHarmonics >= 0);
 	}
-	else
-		wtp->hasFXTable = false;
+	std::vector<dsp::Complex<float>>& timeBuffer = m_fftIn;
+	std::vector<dsp::Complex<float>>& outBuffer = m_fftOut;
+	std::fill(timeBuffer.begin(), timeBuffer.end(), dsp::Complex<float>(0.f, 0.f));
 	//***********************************************************
 
 	//Idea: two different sound characteristics with not just cutting off beyond maxharmonics but also LPFing
@@ -1620,7 +1634,6 @@ void CVASTWaveTable::makeWaveTableFreq(int wtPos, int len, float bottomFreq, flo
 	else
 		vassertfalse;
 
-	vassert(ar[0] == ar[0]);
 
 	//========================================================================================================================================
 	//
@@ -1630,7 +1643,7 @@ void CVASTWaveTable::makeWaveTableFreq(int wtPos, int len, float bottomFreq, flo
 #endif
 		//---------------------------------------------------------------------------------------
 		// EXPENSIVE
-		m_Set->fftSingletonFactory.performFFT(&*timeBuffer.begin(), &*outBuffer.begin(), false); //mufft forward
+		m_Set->fftSingletonFactory.performFFT(&*timeBuffer.begin(), &*outBuffer.begin(), false, true); //mufft forward
 
 #ifdef _DEBUG	
 		std::chrono::high_resolution_clock::time_point t2 = std::chrono::high_resolution_clock::now();
@@ -1665,7 +1678,8 @@ void CVASTWaveTable::makeWaveTableFreq(int wtPos, int len, float bottomFreq, flo
 	*/
 	// normalize
 
-	std::vector<float> fftwave(len);
+	VASTTableHandle fftwaveHandle;
+	float* fftwave = m_Set->m_tablePool.take(fftwaveHandle);
 	for (int idx = 0; idx < len; idx++) {
 		//fftwave[idx] = ai[len - idx - 1] * scale;
 		//fftwave[idx] = timeBuffer[len - idx - 1].imag() * scale;
@@ -1678,13 +1692,12 @@ void CVASTWaveTable::makeWaveTableFreq(int wtPos, int len, float bottomFreq, flo
 		isInvalid = true;
 	}
 
-	vassert(fftwave.size() > 0);
 
 	if (change == false) { //set generate wavetable flag
-		addWaveTableFreq(wtPos, len, fftwave, bottomFreq, ltopFreq, maxHarmonics, isInvalid, false, wtFxVal, lwtFxType, false, wtp->naiveTableFX);
+		addWaveTableFreq(wtPos, len, fftwaveHandle, bottomFreq, ltopFreq, maxHarmonics, isInvalid, false, wtFxVal, lwtFxType, false);
 	}
 	else //tableindex must be provided
-		changeWaveTableFreq(wtPos, tableindex, len, fftwave, bottomFreq, ltopFreq, maxHarmonics, isInvalid, false, wtFxVal, lwtFxType);
+		changeWaveTableFreq(wtPos, tableindex, len, fftwaveHandle, bottomFreq, ltopFreq, maxHarmonics, isInvalid, false, wtFxVal, lwtFxType);
 	wtheader.changeCounter+=1;
 
 	/*
@@ -1705,7 +1718,7 @@ void CVASTWaveTable::makeWaveTableFreq(int wtPos, int len, float bottomFreq, flo
 // wavetables within an oscillator can be different lengths
 //
 //void CVASTWaveTable::addWaveTableFreq(int wtPos, int len, std::vector<float> waveTableIn, float topFreq, int maxHarmonics, bool invalid, bool dirty, std::vector<float> naiveWave) {
-void CVASTWaveTable::addWaveTableFreq(int wtPos, int len, std::vector<float> &waveTableIn, float bottomFreq, float topFreq, int maxHarmonics, bool invalid, bool dirty, float wtFxVal, int wtFxType, bool buffer, std::vector<float> &naiveTableFXBufferCopy) {
+void CVASTWaveTable::addWaveTableFreq(int wtPos, int len, VASTTableHandle waveTableIn, float bottomFreq, float topFreq, int maxHarmonics, bool invalid, bool dirty, float wtFxVal, int wtFxType, bool buffer) {
 	//ScopedLock sl(mWavetableChangeLock); //trying not to lock here to save audio thread - it should be save as it is not changing the wtpos structure
 
 	sWaveTablePosition* wtp;
@@ -1734,7 +1747,6 @@ void CVASTWaveTable::addWaveTableFreq(int wtPos, int len, std::vector<float> &wa
 				wtp->waveTableFreqs[i].wtFxVal = wtFxVal;
 				wtp->waveTableFreqs[i].wtFxType = wtFxType;
 				wtp->waveTableFreqs[i].isBuffer = buffer;
-				wtp->waveTableFreqs[i].naiveTableFXBufferCopy = naiveTableFXBufferCopy;
 				b_new = false;
 			}
 			i++;
@@ -1754,7 +1766,6 @@ void CVASTWaveTable::addWaveTableFreq(int wtPos, int len, std::vector<float> &wa
 		wtf.wtFxVal = wtFxVal;
 		wtf.wtFxType = wtFxType;
 		wtf.isBuffer = buffer;
-		wtf.naiveTableFXBufferCopy = naiveTableFXBufferCopy;
 	}
 
 	if ((b_new) && (wtp->numWaveTableFreqs < C_MAX_NUM_FREQS)) {
@@ -1782,7 +1793,7 @@ void CVASTWaveTable::addWaveTableFreq(int wtPos, int len, std::vector<float> &wa
 	vassert(wtp->numWaveTableFreqsBuffer == wtp->waveTableFreqsBuffer.size());
 }
 
-void CVASTWaveTable::changeWaveTableFreq(int wtPos, int tableindex, int len, std::vector<float> &waveTableIn, float bottomFreq, float topFreq, int maxHarmonics, bool invalid, bool dirty, float wtFxVal, int wtFxType) {
+void CVASTWaveTable::changeWaveTableFreq(int wtPos, int tableindex, int len, VASTTableHandle waveTableIn, float bottomFreq, float topFreq, int maxHarmonics, bool invalid, bool dirty, float wtFxVal, int wtFxType) {
 	//ScopedLock sl(mWavetableChangeLock); //trying not to lock here to save audio thread - it should be save as it is not changing the wtpos structure
 
 	sWaveTablePosition* wtp;
@@ -1813,7 +1824,28 @@ void CVASTWaveTable::changeWaveTableFreq(int wtPos, int tableindex, int len, std
 }
 
 void CVASTWaveTable::prepareForPlay(int expectedSamplesPerBlock) {
+	std::fill(std::begin(m_fLastWTPosPerc_begin), std::end(m_fLastWTPosPerc_begin), 0.f);
+	std::fill(std::begin(m_fLastWtFXVal_begin), std::end(m_fLastWtFXVal_begin), 0.f);
+	std::fill(std::begin(m_iLastWtFXType_begin), std::end(m_iLastWtFXType_begin), 0);
+	std::fill(std::begin(m_fLastWTPosPerc_end), std::end(m_fLastWTPosPerc_end), 0.f);
+	std::fill(std::begin(m_fLastWtFXVal_end), std::end(m_fLastWtFXVal_end), 0.f);
+	std::fill(std::begin(m_iLastWtFXType_end), std::end(m_iLastWtFXType_end), 0);
+	for (auto& position : wtheader.waveTablePositions) { //the tables kept for an effect depend on what has been played
+		position.waveTableFreqsBuffer.clear();
+		position.numWaveTableFreqsBuffer = 0;
+		for (auto& freq : position.waveTableFreqs) {
+			if (freq.wtFxType == 0 && freq.wtFxVal == 0.f)
+				continue;
+			freq.bottomFreq = freq.bottomFreqOrig;
+			freq.topFreq = freq.topFreqOrig;
+			freq.wtFxType = 0;
+			freq.wtFxVal = 0.f;
+			freq.dirty = true;
+			freq.forgotten = true;
+		}
+	}
 	bool releaseMemory = true;
+	m_oscBuffer->setSize(1, expectedSamplesPerBlock, false, false, !releaseMemory);
 	m_x0_curPos->setSize(1, expectedSamplesPerBlock, false, false, !releaseMemory); //keep symmetry
 	m_y0_curPos->setSize(1, expectedSamplesPerBlock, false, false, !releaseMemory);
 	m_y1_curPos->setSize(1, expectedSamplesPerBlock, false, false, !releaseMemory);
@@ -1841,18 +1873,15 @@ void CVASTWaveTable::prepareForPlay(int expectedSamplesPerBlock) {
 }
 
 void CVASTWaveTable::putWaveTableFreqToBuffer(sWaveTablePosition* wtp, int tableindex) {
-	vassert(wtp->waveTableFreqs[tableindex].waveTableSamples.size() == C_WAVE_TABLE_SIZE);
 	VDBG("putWaveTableFreqToBuffer wtPos " << wtp->wtPos << " wtFreq " << tableindex << " current #freqbuffer " << wtp->waveTableFreqsBuffer.size());
 	if (wtp->numWaveTableFreqsBuffer >= C_MAX_NUM_FREQS) {
 		//delete old stuff
-		ScopedLock sl(mWavetableChangeLock);		
 		VDBG("putWaveTableFreqToBuffer delete old stuff");
 		wtp->waveTableFreqsBuffer.clear(); 
 		wtp->numWaveTableFreqsBuffer = 0;
 	}
 	addWaveTableFreq(wtp->wtPos, wtp->waveTableFreqs[tableindex].waveTableLen, wtp->waveTableFreqs[tableindex].waveTableSamples, wtp->waveTableFreqs[tableindex].bottomFreq, wtp->waveTableFreqs[tableindex].topFreq, wtp->waveTableFreqs[tableindex].maxHarmonics,
-		false, false, wtp->waveTableFreqs[tableindex].wtFxVal, wtp->waveTableFreqs[tableindex].wtFxType, true, wtp->naiveTableFX); //buffer
-	vassert(wtp->waveTableFreqsBuffer[wtp->numWaveTableFreqsBuffer - 1].waveTableSamples.size() == C_WAVE_TABLE_SIZE);
+		false, false, wtp->waveTableFreqs[tableindex].wtFxVal, wtp->waveTableFreqs[tableindex].wtFxType, true); //buffer
 }
 
 bool CVASTWaveTable::getWavetableInterpolateBuffer(CVASTWaveTableOscillator* mOscillator, const int osciCount, AudioSampleBuffer* buffer, const int startSample, const int numSamples, const bool bInverter, int wtMode, int voiceNo, int bank, bool isFirstCycle, bool isStartOfCycle, float wtPosPercTarget, float wtFxVal, int wtFxType, int lastCycleSamples, int curCycleSamples, const CVASTWaveTable* masterWTForSync, bool &updated, bool soloMode) {
@@ -2342,7 +2371,13 @@ bool CVASTWaveTable::fillInterpolateBuffersRange(const bool next, sWaveTablePosi
 		m_lastWaveTableIdxNext = waveTableIdx;
 
 	bool regenerated = false;
-	if ((wtp->waveTableFreqs[waveTableIdx].dirty == true) ||
+	const float* samples = m_Set->m_tablePool.get(wtp->waveTableFreqs[waveTableIdx].waveTableSamples);
+	if (wtp->waveTableFreqs[waveTableIdx].forgotten) {
+		wtp->waveTableFreqs[waveTableIdx].forgotten = false;
+		if (samples != nullptr && wtFxType > 0 && wtFxType != C_WTFXTYPE_FM)
+			wtp->waveTableFreqs[waveTableIdx].dirty = false; //calculated below, where the effect starts
+	}
+	if ((wtp->waveTableFreqs[waveTableIdx].dirty == true) || (samples == nullptr) ||
 		(wtp->numWaveTableFreqs <= waveTableIdx)) {
 
 		//dynamic wavetable generation
@@ -2376,8 +2411,6 @@ bool CVASTWaveTable::fillInterpolateBuffersRange(const bool next, sWaveTablePosi
 			updated = true;
 			m_isBeingUpdated.store(true);
 			if (wtp->waveTableFreqs[waveTableIdx].wtFxType != wtFxType) { //reset it
-				ScopedLock sl(mWavetableChangeLock);
-				wtp->hasFXTable = false;
 				VDBG("fillInterpolateBuffersRange delete old stuff");
 				wtp->numWaveTableFreqsBuffer = 0;
 				wtp->waveTableFreqsBuffer.clear();
@@ -2397,7 +2430,8 @@ bool CVASTWaveTable::fillInterpolateBuffersRange(const bool next, sWaveTablePosi
 					if (((phaseIncBuffer->getSample(0, currentFrame) > wtp->waveTableFreqsBuffer[windex].bottomFreq)
 						&& (phaseIncBuffer->getSample(0, currentFrame) < wtp->waveTableFreqsBuffer[windex].topFreq)) &&
 						//((wtp->waveTableFreqsBuffer[windex].wtFxType == wtFxType) && (abs(wtp->waveTableFreqsBuffer[windex].wtFxVal - wtFxVal) < 0.001f))) {
-						((wtp->waveTableFreqsBuffer[windex].wtFxType == wtFxType) && (abs(wtp->waveTableFreqsBuffer[windex].wtFxVal - wtFxVal) < 0.05f))) { //check this parameter
+						((wtp->waveTableFreqsBuffer[windex].wtFxType == wtFxType) && (abs(wtp->waveTableFreqsBuffer[windex].wtFxVal - wtFxVal) < 0.05f)) &&
+						(m_Set->m_tablePool.get(wtp->waveTableFreqsBuffer[windex].waveTableSamples) != nullptr)) { //check this parameter
 						foundInBuffer = true;
 						VDBG("Found in Buffer!!: " << wtFxVal);
 						break;
@@ -2410,11 +2444,6 @@ bool CVASTWaveTable::fillInterpolateBuffersRange(const bool next, sWaveTablePosi
 				//CHECK COPY BACK
 				wtp->waveTableFreqs[waveTableIdx] = wtp->waveTableFreqsBuffer[windex];
 				//CHECK COPY BACK
-				vassert(curPosWTFreq->waveTableSamples.size() == C_WAVE_TABLE_SIZE);
-				if (updateUI) {
-					wtp->naiveTableFX = curPosWTFreq->naiveTableFXBufferCopy;					
-					wtp->naiveTableFXDirty = true;
-				}
 			}
 			else {
 				//add current freq to buffer
@@ -2428,8 +2457,6 @@ bool CVASTWaveTable::fillInterpolateBuffersRange(const bool next, sWaveTablePosi
 				VDBG("makeWaveTableFreq phasedPhasorBufferPointer, startSample: " << startSample << " wtPos "  << wtp->wtPos << " phasor: " << mOscillator->m_phasedPhasorBufferPointer[0][startSample] << " wtFxVal: " << wtFxVal << " index: " << waveTableIdx);
 			}
 			if ((wtFxType == 0) || (wtFxType == C_WTFXTYPE_FM)) { //reset it
-				ScopedLock sl(mWavetableChangeLock);
-				wtp->hasFXTable = false;
 				VDBG("fillInterpolateBuffersRange delete old stuff");
 				wtp->numWaveTableFreqsBuffer = 0;
 				wtp->waveTableFreqsBuffer.clear();
@@ -2440,7 +2467,11 @@ bool CVASTWaveTable::fillInterpolateBuffersRange(const bool next, sWaveTablePosi
 	
 	if (curPosWTFreq->dirty)
 		vassert(false);
-	vassert(curPosWTFreq->waveTableSamples.size() == C_WAVE_TABLE_SIZE);
+	samples = m_Set->m_tablePool.get(curPosWTFreq->waveTableSamples);
+	if (samples == nullptr) {
+		vassertfalse;
+		return false;
+	}
 
 	//========================================================================
 	// All oscis here
@@ -2504,8 +2535,8 @@ bool CVASTWaveTable::fillInterpolateBuffersRange(const bool next, sWaveTablePosi
 			int intPart = phasor;
 			float fracPart = phasor- intPart;
 			x0[currentFrame] = fracPart;		
-			y0[currentFrame] = curPosWTFreq->waveTableSamples[intPart];
-			y1[currentFrame] = curPosWTFreq->waveTableSamples[(intPart + 1) % C_WAVE_TABLE_SIZE];		
+			y0[currentFrame] = samples[intPart];
+			y1[currentFrame] = samples[(intPart + 1) % C_WAVE_TABLE_SIZE];		
 		}
 			
 		m_oscBuffer->copyFrom(0, startSample, y0 + startSample, numSamples);

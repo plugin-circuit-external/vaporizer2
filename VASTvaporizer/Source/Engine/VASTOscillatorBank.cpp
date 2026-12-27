@@ -4,7 +4,9 @@ VAST Dynamics Audio Software (TM)
 
 #include "VASTOscillatorBank.h"
 #include "../Plugin/VASTAudioProcessor.h"
+#if ! VAST_HEADLESS
 #include "../Plugin/VASTUtils/VASTUndoableWavetableAction.h"
+#endif
 
 CVASTOscillatorBank::CVASTOscillatorBank(CVASTSettings* set, VASTAudioProcessor* processor, int bankno) {
 	//mReadWriteLock = new ReadWriteLock(); //one lock per instance of class
@@ -21,36 +23,37 @@ CVASTOscillatorBank::CVASTOscillatorBank(CVASTSettings* set, VASTAudioProcessor*
 	m_soloMode = false;
 	m_bSoftFadeSinceLastUndoCheck = true;
 
+#if ! VAST_HEADLESS
 	startTimer(1000); //Timer for WT Copy / Undo
+#endif
 	init();
 }
 
 CVASTOscillatorBank::~CVASTOscillatorBank() {
 	//m_wavetable = nullptr;
-	std::atomic_store(&m_wavetable, std::shared_ptr<CVASTWaveTable>{}); //thread safe nullptr https://stackoverflow.com/questions/30117975/is-thread-safe-to-assign-a-shared-ptr-nullptr
+	m_wavetable = nullptr;
 }
 
 void CVASTOscillatorBank::init() {
 	std::shared_ptr<CVASTWaveTable> wavetable(new CVASTWaveTable(*m_Set));
 	wavetable->addPosition();
-	if (std::atomic_load(&m_wavetable) == nullptr) //first init all //atomic check for nullptr https://stackoverflow.com/questions/30117975/is-thread-safe-to-assign-a-shared-ptr-nullptr
+	if (m_wavetable == nullptr) //first init all
 		setWavetable(wavetable);
 	else 
 		setWavetableSoftFade(wavetable);
 }
 
 void CVASTOscillatorBank::setWavetable(std::shared_ptr<CVASTWaveTable> wavetable) { //attention - causes clicks in audio process!
-	//only call this when audio process is not running!
-	//vassert(myProcessor->m_pVASTXperience.nonThreadsafeIsBlockedProcessingInfo());
-	const ScopedLock sl(mSharedPtrSoftFadeLock);
+	keep(wavetable);
+	const VASTEngineScope scope(*myProcessor);
 
 	//m_wavetable = wavetable; 
-	std::atomic_store(&m_wavetable, wavetable); //assigning a new instance to a shared pointer make thread safe: https://www.modernescpp.com/index.php/atomic-smart-pointers
+	m_wavetable = wavetable;
 	
 	//m_wavetable_soft_fade = nullptr;
-	std::atomic_store(&m_wavetable_soft_fade, std::shared_ptr<CVASTWaveTable>{}); //thread safe nullptr https://stackoverflow.com/questions/30117975/is-thread-safe-to-assign-a-shared-ptr-nullptr
+	m_wavetable_soft_fade = nullptr;
 	//m_wavetable_soft_fade_next = nullptr;
-	std::atomic_store(&m_wavetable_soft_fade_next, std::shared_ptr<CVASTWaveTable>{}); //assigning a new instance to a shared pointer make thread safe: https://www.modernescpp.com/index.php/atomic-smart-pointers
+	m_wavetable_soft_fade_next = nullptr;
     m_bWavetableSoftfadeStillRendered.store(false);
 	m_iSingleNoteSoftFadeID.store(-1);
 	m_bWavetableSoftfadePickedUp.store(false);
@@ -61,19 +64,20 @@ void CVASTOscillatorBank::setWavetable(std::shared_ptr<CVASTWaveTable> wavetable
 	m_bWtSoftChangedPos.store(true);
 
 	//m_wavetable_undo_buffered = nullptr;
-	std::atomic_store(&m_wavetable_undo_buffered, std::shared_ptr<CVASTWaveTable>{}); //assigning a new instance to a shared pointer make thread safe: https://www.modernescpp.com/index.php/atomic-smart-pointers
+	m_wavetable_undo_buffered = nullptr;
 	//m_wavetable_undo_buffered_before = nullptr;
-	std::atomic_store(&m_wavetable_undo_buffered_before, std::shared_ptr<CVASTWaveTable>{}); //assigning a new instance to a shared pointer make thread safe: https://www.modernescpp.com/index.php/atomic-smart-pointers
+	m_wavetable_undo_buffered_before = nullptr;
 	m_bSoftFadeSinceLastUndoCheck = true;
 }
 
 void CVASTOscillatorBank::setWavetableSoftFade(std::shared_ptr<CVASTWaveTable> wavetable) {
 	//first block all other processing //https://timur.audio/using-locks-in-real-time-audio-processing-safely
 	VDBG("setWavetableSoftFade - next is ID:" << wavetable->getID());
-	const ScopedLock sl(mSharedPtrSoftFadeLock);
-	
+	keep(wavetable);
+	const VASTEngineScope scope(*myProcessor);
+
 	//m_wavetable_soft_fade_next = wavetable;
-	std::atomic_store(&m_wavetable_soft_fade_next, wavetable); //assigning a new instance to a shared pointer make thread safe: https://www.modernescpp.com/index.php/atomic-smart-pointers
+	m_wavetable_soft_fade_next = wavetable;
 
 	m_bWtSoftChangedFdv = true; //CHECK
 	m_bWtSoftChangedOsc = true; //CHECK
@@ -99,26 +103,21 @@ void CVASTOscillatorBank::beginSoftFade() { //to be called at start of buffer pr
 		m_numEditingSoftFadeNext.store(0); //Safety CHECK
 
 	if ((m_wavetable_soft_fade_next.get() != nullptr) || (m_wavetable_soft_fade.get() != nullptr)) {  //avoid atomic lock
-		if ((std::atomic_load(&m_wavetable_soft_fade_next) != nullptr) || (std::atomic_load(&m_wavetable_soft_fade) != nullptr)) { //atomic check for nullptr https://stackoverflow.com/questions/30117975/is-thread-safe-to-assign-a-shared-ptr-nullptr
-			if (!mSharedPtrSoftFadeLock.tryEnter()) { //this is not blocking the audio thread - it is not waiting for anything
-				VDBG("beginSoftFade LOCKED by setWavetableSoftFade!!!!!!");
-				return;
-			}
-
+		if ((m_wavetable_soft_fade_next != nullptr) || (m_wavetable_soft_fade != nullptr)) {
 			if ((m_numEditingSoftFadeNext == 0) && (!m_bWavetableSoftfadeStillRendered.load())) {
                 /* ------------------------------------------------------------------------------------------------ */
                 /*                        Begin Softfade Cycle                                                      */
                 /* ------------------------------------------------------------------------------------------------ */
 #ifdef _DEBUG
-				if (std::atomic_load(&m_wavetable_soft_fade_next) == nullptr) //atomic check for nullptr https://stackoverflow.com/questions/30117975/is-thread-safe-to-assign-a-shared-ptr-nullptr
+				if (m_wavetable_soft_fade_next == nullptr)
 					VDBG(">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>beginSoftFade to NULLPTR");
 				else
                     VDBG(">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>beginSoftFade NOW editing threads#: " << m_numEditingSoftFadeNext <<  " will replace WT " << m_wavetable->getID() << " with next WT " << m_wavetable_soft_fade_next->getID());
 #endif
 
-				std::atomic_store(&m_wavetable_soft_fade, m_wavetable_soft_fade_next); //assigning a new instance to a shared pointer make thread safe: https://www.modernescpp.com/index.php/atomic-smart-pointers
+				m_wavetable_soft_fade = m_wavetable_soft_fade_next;
 
-				std::atomic_store(&m_wavetable_soft_fade_next, std::shared_ptr<CVASTWaveTable>{}); //thread safe nullptr https://stackoverflow.com/questions/30117975/is-thread-safe-to-assign-a-shared-ptr-nullptr
+				m_wavetable_soft_fade_next = nullptr;
 
                 m_bWavetableSoftfadeStillRendered.store(true);
 				m_bWavetableSoftfadePickedUp.store(false);
@@ -146,7 +145,6 @@ void CVASTOscillatorBank::beginSoftFade() { //to be called at start of buffer pr
 					VDBG("beginSoftFade not done due to SoftFadeStillNeeded ID: " << m_iSingleNoteSoftFadeID.load());
 			}
 #endif
-			mSharedPtrSoftFadeLock.exit();
 		}
 	} //else do nothing
 }
@@ -155,13 +153,8 @@ bool CVASTOscillatorBank::endSoftFade() { //to be called at start of buffer proc
 	bool lResult = true;
 	
 	if (m_wavetable_soft_fade.get() != nullptr) { //avoid atomic lock
-		if ((std::atomic_load(&m_wavetable_soft_fade) != nullptr)) { //atomic check for nullptr https://stackoverflow.com/questions/30117975/is-thread-safe-to-assign-a-shared-ptr-nullptr
+		if ((m_wavetable_soft_fade != nullptr)) {
 			//only need to lock if there is something
-			if (!mSharedPtrSoftFadeLock.tryEnter()) { //this is not blocking the audio thread - it is not waiting for anything
-				VDBG("endSoftFade LOCKED by setWavetableSoftFade!!!!!!");
-				return false;
-			}
-
 			if (m_bWavetableSoftfadeStillRendered.load()) {
 				if (!myProcessor->m_pVASTXperience.m_Poly.voicesMSEGStillActive()) {
 					m_bWavetableSoftfadePickedUp = true;
@@ -182,9 +175,9 @@ bool CVASTOscillatorBank::endSoftFade() { //to be called at start of buffer proc
                 /* ------------------------------------------------------------------------------------------------ */
 				VDBG(">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>endSoftFade merged - editing threads#: " << m_numEditingSoftFadeNext << " replacing WT " << m_wavetable->getID() << " with new WT " << m_wavetable_soft_fade->getID());
 
-				std::atomic_store(&m_wavetable, m_wavetable_soft_fade); //assigning a new instance to a shared pointer make thread safe: https://www.modernescpp.com/index.php/atomic-smart-pointers
+				m_wavetable = m_wavetable_soft_fade;
 
-				std::atomic_store(&m_wavetable_soft_fade, std::shared_ptr<CVASTWaveTable>{}); //thread safe nullptr https://stackoverflow.com/questions/30117975/is-thread-safe-to-assign-a-shared-ptr-nullptr
+				m_wavetable_soft_fade = nullptr;
 
 				m_bWtSoftChangedFdv.store(true);
 				m_bWtSoftChangedOsc.store(true);
@@ -202,7 +195,6 @@ bool CVASTOscillatorBank::endSoftFade() { //to be called at start of buffer proc
 			}
 			else
 				VDBG("endSoftFade not done - m_wavetable_soft_fade still used ID: " << m_wavetable_soft_fade->getID());
-			mSharedPtrSoftFadeLock.exit();
 		}
 	}
 	return lResult;
@@ -211,7 +203,7 @@ bool CVASTOscillatorBank::endSoftFade() { //to be called at start of buffer proc
 std::shared_ptr<CVASTWaveTable> CVASTOscillatorBank::getNewSharedWavetable() const { //by value: share ownership
 	//return m_wavetable;	//can be changed in meantime, need atomic_store here??
 	std::shared_ptr<CVASTWaveTable> localtr;
-	std::atomic_store(&localtr, m_wavetable); //assigning a new instance to a shared pointer make thread safe: https://www.modernescpp.com/index.php/atomic-smart-pointers
+	localtr = m_wavetable;
 	return localtr;
 }
 
@@ -222,7 +214,7 @@ const std::shared_ptr<CVASTWaveTable>& CVASTOscillatorBank::getWavetablePointer(
 std::shared_ptr<CVASTWaveTable> CVASTOscillatorBank::getNewSharedSoftFadeWavetable() const {
 //	return m_wavetable_soft_fade; //can be changed in meantime, need atomic_store here??
 	std::shared_ptr<CVASTWaveTable> localtr;
-	std::atomic_store(&localtr, m_wavetable_soft_fade); //assigning a new instance to a shared pointer make thread safe: https://www.modernescpp.com/index.php/atomic-smart-pointers
+	localtr = m_wavetable_soft_fade;
 	return localtr;
 }
 
@@ -233,12 +225,16 @@ const std::shared_ptr<CVASTWaveTable>& CVASTOscillatorBank::getSoftFadeWavetable
 std::shared_ptr<CVASTWaveTable> CVASTOscillatorBank::getNewSharedSoftFadeWavetableNext() const {
 	//return m_wavetable_soft_fade_next; //can be changed in meantime, need atomic_store here??
 	std::shared_ptr<CVASTWaveTable> localtr;
-	std::atomic_store(&localtr, m_wavetable_soft_fade_next); //assigning a new instance to a shared pointer make thread safe: https://www.modernescpp.com/index.php/atomic-smart-pointers
+	localtr = m_wavetable_soft_fade_next;
 	return localtr;
 }
 
 const std::shared_ptr<CVASTWaveTable>& CVASTOscillatorBank::getSoftFadeWavetablePointerNext() const {
 	return m_wavetable_soft_fade_next;
+}
+
+std::shared_ptr<CVASTWaveTable> CVASTOscillatorBank::getNewestWavetable() const {
+	return m_wavetable_soft_fade_next != nullptr ? m_wavetable_soft_fade_next : m_wavetable_soft_fade != nullptr ? m_wavetable_soft_fade : m_wavetable;
 }
 
 void CVASTOscillatorBank::recalcWavetable() {
@@ -251,7 +247,26 @@ void CVASTOscillatorBank::recalcWavetable() {
 }
 
 void CVASTOscillatorBank::prepareForPlay(int expectedSamplesPerBlock) {
-	m_wavetable->prepareForPlay(expectedSamplesPerBlock);
+	m_expectedSamplesPerBlock = expectedSamplesPerBlock;
+	for (const auto& wavetable : m_kept)
+		wavetable->prepareForPlay(expectedSamplesPerBlock);
+}
+
+void CVASTOscillatorBank::keep(const std::shared_ptr<CVASTWaveTable>& wavetable) {
+	freeUnusedWavetables();
+	if (wavetable == nullptr || std::find(m_kept.begin(), m_kept.end(), wavetable) != m_kept.end()) return;
+#if VAST_HEADLESS
+	wavetable->createAllFreqs(m_Set->m_WTmode); //so that this doesn't have to be done while playing
+	if (m_expectedSamplesPerBlock > 0)
+		wavetable->prepareForPlay(m_expectedSamplesPerBlock);
+#endif
+	m_kept.push_back(wavetable);
+	m_numKept.store(int(m_kept.size()));
+}
+
+void CVASTOscillatorBank::freeUnusedWavetables() {
+	m_kept.erase(std::remove_if(m_kept.begin(), m_kept.end(), [](const std::shared_ptr<CVASTWaveTable>& w) { return w.use_count() == 1; }), m_kept.end()); //nobody else can take it any more
+	m_numKept.store(int(m_kept.size()));
 }
 
 int CVASTOscillatorBank::getBankno() const { return m_bankno; }
@@ -313,28 +328,30 @@ bool CVASTOscillatorBank::getSoloMode() const {
 }
 
 void CVASTOscillatorBank::timerCallback() { //for WT copy / undo
-	if (std::atomic_load(&m_wavetable) == nullptr) //atomic check for nullptr https://stackoverflow.com/questions/30117975/is-thread-safe-to-assign-a-shared-ptr-nullptr
+#if ! VAST_HEADLESS
+	if (m_wavetable == nullptr)
 		return;
 	if (m_bSoftFadeSinceLastUndoCheck) {		
-		if (std::atomic_load(&m_wavetable_undo_buffered) == nullptr) { //atomic check for nullptr https://stackoverflow.com/questions/30117975/is-thread-safe-to-assign-a-shared-ptr-nullptr
+		if (m_wavetable_undo_buffered == nullptr) {
 
 			//m_wavetable_undo_buffered_before = std::shared_ptr<CVASTWaveTable>(m_wavetable); 
-			std::atomic_store(&m_wavetable_undo_buffered_before, std::shared_ptr<CVASTWaveTable>(m_wavetable)); //copy constructor // assigning a new instance to a shared pointer make thread safe: https://www.modernescpp.com/index.php/atomic-smart-pointers
+			m_wavetable_undo_buffered_before = m_wavetable;
 			//m_wavetable_undo_buffered = std::shared_ptr<CVASTWaveTable>(m_wavetable); //copy constructor		
-			std::atomic_store(&m_wavetable_undo_buffered, std::shared_ptr<CVASTWaveTable>(m_wavetable)); //copy constructor // assigning a new instance to a shared pointer make thread safe: https://www.modernescpp.com/index.php/atomic-smart-pointers
+			m_wavetable_undo_buffered = m_wavetable;
 		}
 		else {
 			//enter in undo buffer here
 			myProcessor->m_undoManager.perform(new VASTUndoableWavetableAction(this));
 
 			//m_wavetable_undo_buffered_before = m_wavetable_undo_buffered; 
-			std::atomic_store(&m_wavetable_undo_buffered_before, m_wavetable_undo_buffered); //assigning a new instance to a shared pointer make thread safe: https://www.modernescpp.com/index.php/atomic-smart-pointers
+			m_wavetable_undo_buffered_before = m_wavetable_undo_buffered;
 			//m_wavetable_undo_buffered = std::shared_ptr<CVASTWaveTable>(m_wavetable); //copy constructor		
-			std::atomic_store(&m_wavetable_undo_buffered, std::shared_ptr<CVASTWaveTable>(m_wavetable)); //copy constructor // assigning a new instance to a shared pointer make thread safe: https://www.modernescpp.com/index.php/atomic-smart-pointers
+			m_wavetable_undo_buffered = m_wavetable;
 		}
 	}
 
 	m_bSoftFadeSinceLastUndoCheck = false;
+#endif
 }
 
 bool CVASTOscillatorBank::needsUndo() const {
@@ -345,9 +362,9 @@ void CVASTOscillatorBank::undoLastWTChange() {
 	if (needsUndo()) {
 		setWavetableSoftFade(std::shared_ptr<CVASTWaveTable>(m_wavetable_undo_buffered_before)); //copy constructor
 		//m_wavetable_undo_buffered_before = nullptr;
-		std::atomic_store(&m_wavetable_undo_buffered_before, std::shared_ptr<CVASTWaveTable>{}); //thread safe nullptr https://stackoverflow.com/questions/30117975/is-thread-safe-to-assign-a-shared-ptr-nullptr
+		m_wavetable_undo_buffered_before = nullptr;
 		//m_wavetable_undo_buffered = nullptr;
-		std::atomic_store(&m_wavetable_undo_buffered, std::shared_ptr<CVASTWaveTable>{}); //thread safe nullptr https://stackoverflow.com/questions/30117975/is-thread-safe-to-assign-a-shared-ptr-nullptr
+		m_wavetable_undo_buffered = nullptr;
 
 		m_bSoftFadeSinceLastUndoCheck = true;
 	}
@@ -394,18 +411,18 @@ std::shared_ptr<CVASTWaveTable> CVASTOscillatorBank::getSoftOrCopyWavetable(bool
 
 	std::shared_ptr<CVASTWaveTable> wtshared;
 	if ((!getCopy) && (getSoftFadeWavetablePointerNext() != nullptr)) {
-		std::atomic_store(&wtshared, getNewSharedSoftFadeWavetableNext()); //check
+		wtshared = getNewSharedSoftFadeWavetableNext();
 	}
 	else {
 		vassert(m_wavetable->m_Set == m_Set);
-		std::atomic_store(&wtshared, getNewSharedWavetable()->getClonedInstance(false, copyAlsoFreqs)); //check
+		wtshared = getNewSharedWavetable()->getClonedInstance(false, copyAlsoFreqs);
 		setWavetableSoftFade(wtshared);
 	}
 	vassert(wtshared != nullptr);
 	if (wtshared == nullptr) {
 		//safety hack
 		std::shared_ptr<CVASTWaveTable> wavetable = std::make_shared<CVASTWaveTable>(*m_Set);
-		std::atomic_store(&wtshared, wavetable); //create fresh one
+		wtshared = wavetable;
 	}
 
 	return wtshared;

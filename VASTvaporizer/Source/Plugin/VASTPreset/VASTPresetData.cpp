@@ -5,13 +5,40 @@ VAST Dynamics Audio Software (TM)
 #include "../../Engine/VASTEngineHeader.h"
 #include "VASTPresetData.h"
 #include "../VASTAudioProcessor.h"
-#include <thread>
 #include <fstream>
 #include <iostream>
 
 //Prefix Category AR Arpeggio AT Atmosphere BA Bass BR Brass BL Bell CH Chord DK Drum kit DR Drum DL Drum loop FX Effect GT Guitar IN Instrument KB Keyboard LD Lead MA Mallet OR Organ OC Orchestral PN Piano PL Plucked RD Reed ST String SY Synth SQ Sequence / Split TG Trancegate VC Vocal / Voice WW Woodwind
 
-bool VASTPresetData::isLoadThreadRunning; //static
+#if VAST_WCLAP
+#include "FactoryPresets.h"
+#endif
+
+File VASTPresetData::locate(const String& path) {
+#if VAST_WCLAP
+	const auto folder = File::getSpecialLocation(File::userDocumentsDirectory).getFullPathName();
+	if (path.contains("/Vaporizer2/"))
+		return File(folder + path.substring(path.indexOf("/Vaporizer2/")));
+#endif
+	return File(path);
+}
+
+#if VAST_WCLAP && VAST_HEADLESS
+static StringArray getShippedPresets() {
+	StringArray names;
+	VASTFactoryPresets::forEach([&](const String& name) { names.add("Factory/" + name); });
+	return names;
+}
+#endif
+
+std::unique_ptr<XmlDocument> VASTPresetData::openPreset(const String& internalid) {
+	const File file = locate(internalid);
+#if VAST_WCLAP
+	if (!file.existsAsFile())
+		return std::make_unique<XmlDocument>(VASTFactoryPresets::load(file.getFileName()));
+#endif
+	return std::make_unique<XmlDocument>(file);
+}
 
 VASTPresetData::VASTPresetData(VASTAudioProcessor* proc) : myProcessor(proc) {
 	m_numFavorites[0] = 0;
@@ -20,17 +47,11 @@ VASTPresetData::VASTPresetData(VASTAudioProcessor* proc) : myProcessor(proc) {
 	m_numFavorites[3] = 0;
 	m_numFavorites[4] = 0;
 
-	swap_PresetArray.clear();
-	swap_usedAuthors.clear();
-	swap_usedCategories.clear();
-	swap_usedTags.clear();
-	VASTPresetData::isLoadThreadRunning = false;
 	m_presetsloaded.store(false);
 }
 
 VASTPresetData::~VASTPresetData()
 {
-	VASTPresetData::isLoadThreadRunning = false;
 }
 
 int VASTPresetData::getNumPresets() const {
@@ -38,7 +59,7 @@ int VASTPresetData::getNumPresets() const {
 }
 
 VASTPresetElement* VASTPresetData::getPreset(int index) {
-	if (index < m_PresetArray.size())
+	if (index >= 0 && index < m_PresetArray.size())
 		return m_PresetArray[index];
 	else
 		return nullptr;
@@ -70,25 +91,11 @@ void VASTPresetData::loadFromSettings() {
 	calcNumFavorites();	
 }
 
-void VASTPresetData::reloadPresetArrayThreaded(Component::SafePointer<VASTPresetData> presetData, VASTAudioProcessor* myProcessor) {
-	VDBG("Start reloadPresetArrayThreaded");
-	if (presetData == nullptr)
-		return;
-	if (presetData->m_swapNeeded.load())
-		return; //only one process
-	OwnedArray<VASTPresetElement> l_thread_PresetArray;
-	if (presetData == nullptr)
-		return;
-	else 
-		l_thread_PresetArray.addCopiesOf(presetData->m_PresetArray);
-
+void VASTPresetData::readPresetArray() {
+	auto& l_thread_PresetArray = m_PresetArray;
 	StringArray l_thread_usedAuthors;
 	StringArray l_thread_usedCategories;
 	StringArray l_thread_usedTags;
-
-	l_thread_usedAuthors.clear();
-	l_thread_usedCategories.clear();
-	l_thread_usedTags.clear();
 
 	for (int i = 1; i < l_thread_PresetArray.size(); i++) { //0 is factory init preset
 		VASTPresetElement* l_PresetArray = new VASTPresetElement(); //new OK because of owned Array
@@ -128,64 +135,24 @@ void VASTPresetData::reloadPresetArrayThreaded(Component::SafePointer<VASTPreset
 		VDBG("Added to PresetArray: " << l_thread_PresetArray[i]->internalid);
 		delete l_PresetArray;
 	}
-	VDBG("End reloadPresetArrayThreaded");
-	
-	if (presetData == nullptr)
-		return;
 
-	if (VASTPresetData::isLoadThreadRunning) {
-		const ScopedLock sl(presetData->m_arraySwapLock);
-		presetData->swap_PresetArray.swapWith(l_thread_PresetArray);
-		l_thread_usedAuthors.sortNatural();
-		presetData->swap_usedAuthors.swapWith(l_thread_usedAuthors);
-		l_thread_usedCategories.sortNatural();
-		presetData->swap_usedCategories.swapWith(l_thread_usedCategories);
-		l_thread_usedTags.sortNatural();
-		presetData->swap_usedTags.swapWith(l_thread_usedTags);
+	l_thread_usedAuthors.sortNatural();
+	m_usedAuthors.swapWith(l_thread_usedAuthors);
+	l_thread_usedCategories.sortNatural();
+	m_usedCategories.swapWith(l_thread_usedCategories);
+	l_thread_usedTags.sortNatural();
+	m_usedTags.swapWith(l_thread_usedTags);
 
-		l_thread_PresetArray.clear();
-		l_thread_usedAuthors.clear();
-		l_thread_usedCategories.clear();
-		l_thread_usedTags.clear();		
-
-		presetData->m_swapNeeded.store(true);
-	//} else {
-		//vassertfalse; //it was destroyed in the meantime
-	}
-}
-
-void VASTPresetData::swapPresetArraysIfNeeded() {
-	if (!m_swapNeeded.load())
-		return;
-	m_swapNeeded.store(false);
-
-	const ScopedLock sl(m_arraySwapLock);
-	m_PresetArray.swapWith(swap_PresetArray);
-	m_usedAuthors.swapWith(swap_usedAuthors);
-	m_usedCategories.swapWith(swap_usedCategories);
-	m_usedTags.swapWith(swap_usedTags);
-
-	swap_PresetArray.clear();
-	swap_usedAuthors.clear();
-	swap_usedCategories.clear();
-	swap_usedTags.clear();
-	
 	loadFromSettings();
 	m_numUserPresets = m_PresetArray.size() - 1; //factory is 1
 	doSearchWithVector();
 	myProcessor->requestUIPresetUpdate();
 	m_needsTreeUpdate = true;
 	m_presetsloaded.store(true);
-
-	VASTPresetData::isLoadThreadRunning = false;
 }
 
-void VASTPresetData::reloadPresetArray(bool synchronous) {
+void VASTPresetData::reloadPresetArray() { //main thread
 	VDBG("Start reloadPresetArray");
-	if (VASTPresetData::isLoadThreadRunning)
-		return;
-	VASTPresetData::isLoadThreadRunning = true;
-
 	m_PresetArray.clear();
 	m_usedAuthors.clear();
 	m_usedTags.clear();
@@ -217,6 +184,12 @@ void VASTPresetData::reloadPresetArray(bool synchronous) {
 	sPath.addIfNotAlreadyThere(File(myProcessor->getVSTPath()).getChildFile("Presets").getFullPathName()); //add search path for factory presets in app folder (not configurable) //not needed with symlink solution	
 	sPath.findChildFiles(l_presetFiles, File::findFiles, true, "*.vvp");
 	
+#if VAST_WCLAP && VAST_HEADLESS //the page writes them into the folder
+	for (const auto& name : getShippedPresets()) {
+		const File file = File(myProcessor->m_UserPresetRootFolder).getChildFile(name);
+		l_presetFiles.addIfNotAlreadyThere(file);
+	}
+#endif
 	for (int i = 0; i < l_presetFiles.size(); i++) {
 		VASTPresetElement* l_PresetArray = new VASTPresetElement(); //new OK because of owned Array
 			l_numUserPresets++;			
@@ -234,14 +207,7 @@ void VASTPresetData::reloadPresetArray(bool synchronous) {
 		}
 	m_numUserPresets = l_numUserPresets;
 
-	if (synchronous) {
-		reloadPresetArrayThreaded(SafePointer<VASTPresetData>(this), myProcessor);
-		swapPresetArraysIfNeeded();
-	}
-	else {
-		std::thread reloadPresetthread(&VASTPresetData::reloadPresetArrayThreaded, SafePointer<VASTPresetData>(this), myProcessor);
-		reloadPresetthread.detach();
-	}
+	readPresetArray();
 }
 
 void VASTPresetData::doSearchWithVector() {
@@ -436,7 +402,7 @@ void VASTPresetData::initSearch() {
 
 void VASTPresetData::loadSearchData() {
 	m_SearchArray.clear();
-	for (int i = 0; i < getNumPresets(); i++) {
+	for (int i = 0; i < m_PresetArray.size(); i++) { //with the init preset
 		VASTPresetElement* lElement = new VASTPresetElement(); //new OK because of owned array
 		*lElement = *getPreset(i); //copy it
 		if (lElement != nullptr)
@@ -453,8 +419,9 @@ int VASTPresetData::getIndexInSearchArray(String internalid) const {
 }
 
 int VASTPresetData::getIndexInPresetArray(String internalid) const {
+	const String id = internalid.contains("/Vaporizer2/") ? locate(internalid).getFullPathName() : internalid;
 	for (int i = 0; i < m_PresetArray.size(); i++) {
-		if (m_PresetArray[i]->internalid.equalsIgnoreCase(internalid))
+		if (m_PresetArray[i]->internalid.equalsIgnoreCase(id))
 			return i;
 	}
 	return -1;

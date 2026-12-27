@@ -2,11 +2,6 @@
 VAST Dynamics Audio Software (TM)
 
 All modulators tested: OK
-
-This code accompanies the textbook:
-
-Digital Audio Effects: Theory, Implementation and Application
-Joshua D. Reiss and Andrew P. McPherson
 */
 
 #include "VASTMultibandCompressor.h"
@@ -193,33 +188,33 @@ void CVASTMultibandCompressor::parameterChanged(const String& parameterID, float
 		adjustHighband();
 	}
 	else if (parameterID.startsWith("m_fMBCompThresholdLB")) {
-		m_fMBCompThresholdLB_smoothed.setTargetValue(newValue);
+		m_bands[low].threshold.setTargetValue(newValue);
 	}
 	else if (parameterID.startsWith("m_fMBCompThresholdHB")) {
-		m_fMBCompThresholdHB_smoothed.setTargetValue(newValue);
+		m_bands[high].threshold.setTargetValue(newValue);
 	}
 	else if (parameterID.startsWith("m_fMBCompThresholdMB")) {
-		m_fMBCompThresholdMB_smoothed.setTargetValue(newValue);
+		m_bands[middle].threshold.setTargetValue(newValue);
 	}
 
 	else if (parameterID.startsWith("m_fMBCompRatioLB")) {
-		m_fMBCompRatioLB_smoothed.setTargetValue(newValue);
+		m_bands[low].ratioNow.setTargetValue(newValue);
 	}
 	else if (parameterID.startsWith("m_fMBCompRatioHB")) {
-		m_fMBCompRatioHB_smoothed.setTargetValue(newValue);
+		m_bands[high].ratioNow.setTargetValue(newValue);
 	}
 	else if (parameterID.startsWith("m_fMBCompRatioMB")) {
-		m_fMBCompRatioMB_smoothed.setTargetValue(newValue);
+		m_bands[middle].ratioNow.setTargetValue(newValue);
 	}
 
 	else if (parameterID.startsWith("m_fMBCompGainLB")) {
-		m_fMBCompGainLB_smoothed.setTargetValue(newValue);
+		m_bands[low].gain.setTargetValue(newValue);
 	}
 	else if (parameterID.startsWith("m_fMBCompGainHB")) {
-		m_fMBCompGainHB_smoothed.setTargetValue(newValue);
+		m_bands[high].gain.setTargetValue(newValue);
 	}
 	else if (parameterID.startsWith("m_fMBCompGainMB")) {
-		m_fMBCompGainMB_smoothed.setTargetValue(newValue);
+		m_bands[middle].gain.setTargetValue(newValue);
 	}
 }
 
@@ -227,28 +222,13 @@ void CVASTMultibandCompressor::init() {
 	initParameters();
 }
 
-void CVASTMultibandCompressor::reset() { 
-	m_yL_prevLB = 0;
-	m_yL_prevMB = 0;
-	m_yL_prevHB = 0;
-
-	for (int i = 0; i < m_iExpectedSamplesPerBlock; ++i)
-	{
-		x_g_lf[i] = 0;	y_g_lf[i] = 0;
-		x_l_lf[i] = 0;	y_l_lf[i] = 0;
-		c_lf[i] = 0;
-	}
-	for (int i = 0; i < m_iExpectedSamplesPerBlock; ++i)
-	{
-		x_g_mf[i] = 0;	y_g_mf[i] = 0;
-		x_l_mf[i] = 0;	y_l_mf[i] = 0;
-		c_mf[i] = 0;
-	}
-	for (int i = 0; i < m_iExpectedSamplesPerBlock; ++i)
-	{
-		x_g_hf[i] = 0;	y_g_hf[i] = 0;
-		x_l_hf[i] = 0;	y_l_hf[i] = 0;
-		c_hf[i] = 0;
+void CVASTMultibandCompressor::reset() {
+	for (auto& band : m_bands)
+		band.reduction_dB = 0.f;
+	for (auto& edges : m_edges) {
+		for (auto& filter : edges.low) filter.reset();
+		for (auto& filter : edges.middle) filter.reset();
+		for (auto& filter : edges.high) filter.reset();
 	}
 
 	if ((m_bIsOff == false) && (m_bShallBeOff == false)) {
@@ -260,55 +240,17 @@ void CVASTMultibandCompressor::reset() {
 
 //==============================================================================
 
-void CVASTMultibandCompressor::prepareToPlay (double sampleRate, int samplesPerBlock) {
+void CVASTMultibandCompressor::prepareToPlay(double, int samplesPerBlock) {
 	//m_iSampleRate is set in userOversampling
 	m_iExpectedSamplesPerBlock = samplesPerBlock;
-	m_iNumChannels = 2;
-
-	const double smoothTime = 0.02;
-	m_fMBCompThresholdLB_smoothed.reset(m_iSampleRate, smoothTime);
-	m_fMBCompThresholdHB_smoothed.reset(m_iSampleRate, smoothTime);
-	m_fMBCompThresholdMB_smoothed.reset(m_iSampleRate, smoothTime);
-	m_fMBCompRatioLB_smoothed.reset(m_iSampleRate, smoothTime);
-	m_fMBCompRatioHB_smoothed.reset(m_iSampleRate, smoothTime);
-	m_fMBCompRatioMB_smoothed.reset(m_iSampleRate, smoothTime);
-	m_fMBCompGainLB_smoothed.reset(m_iSampleRate, smoothTime);
-	m_fMBCompGainHB_smoothed.reset(m_iSampleRate, smoothTime);
-	m_fMBCompGainMB_smoothed.reset(m_iSampleRate, smoothTime);
-	m_fMBCompFcLow_smoothed.reset(m_iSampleRate, smoothTime);
-	m_fMBCompFcHigh_smoothed.reset(m_iSampleRate, smoothTime);
-	
-	// Allocate a lot of dynamic memory here for low band
-	x_g_lf.allocate(samplesPerBlock, true);
-	x_l_lf.allocate(samplesPerBlock, true);
-	y_g_lf.allocate(samplesPerBlock, true);
-	y_l_lf.allocate(samplesPerBlock, true);
-	c_lf.allocate(samplesPerBlock, true);
-
-	// Allocate a lot of dynamic memory here for mid band
-	x_g_mf.allocate(samplesPerBlock, true);
-	x_l_mf.allocate(samplesPerBlock, true);
-	y_g_mf.allocate(samplesPerBlock, true);
-	y_l_mf.allocate(samplesPerBlock, true);
-	c_mf.allocate(samplesPerBlock, true);
-
-	// Allocate a lot of dynamic memory here for high band
-	x_g_hf.allocate(samplesPerBlock, true);
-	x_l_hf.allocate(samplesPerBlock, true);
-	y_g_hf.allocate(samplesPerBlock, true);
-	y_l_hf.allocate(samplesPerBlock, true);
-	c_hf.allocate(samplesPerBlock, true);
-
-	//autoTime = false;
+	for (auto& band : m_bands)
+		band.prepare(m_iSampleRate);
+	m_fMBCompFcLow_smoothed.reset(m_iSampleRate, 0.02);
+	m_fMBCompFcHigh_smoothed.reset(m_iSampleRate, 0.02);
 	reset();
-
-	//===================================================//
-	//          Calculate Coefficients                   //
-	//===================================================//
 
 	m_fMBCompFcLow_smoothed.setTargetValue(*m_fMBCompFcLow);
 	m_fMBCompFcHigh_smoothed.setTargetValue(*m_fMBCompFcHigh);
-
 	adjustLowband();
 	adjustHighband();
 }
@@ -317,302 +259,118 @@ void CVASTMultibandCompressor::releaseResources() {
 }
 
 void CVASTMultibandCompressor::adjustLowband() {
-	float fcLow = m_fMBCompFcLow_smoothed.getNextValue();
-	lowPassL1.setCoefficients(coeff.makeLowPass(m_iSampleRate, (fcLow <= m_iSampleRate * 0.5 ? fcLow : m_iSampleRate * 0.5)));
-	lowPassL2.setCoefficients(coeff.makeLowPass(m_iSampleRate, (fcLow <= m_iSampleRate * 0.5 ? fcLow : m_iSampleRate * 0.5)));
-	lowPassR1.setCoefficients(coeff.makeLowPass(m_iSampleRate, (fcLow <= m_iSampleRate * 0.5 ? fcLow : m_iSampleRate * 0.5)));
-	lowPassR2.setCoefficients(coeff.makeLowPass(m_iSampleRate, (fcLow <= m_iSampleRate * 0.5 ? fcLow : m_iSampleRate * 0.5)));
-
-	lowBandPassL1.setCoefficients(coeff.makeHighPass(m_iSampleRate, (fcLow <= m_iSampleRate * 0.5 ? fcLow : m_iSampleRate * 0.5)));
-	lowBandPassL2.setCoefficients(coeff.makeHighPass(m_iSampleRate, (fcLow <= m_iSampleRate * 0.5 ? fcLow : m_iSampleRate * 0.5)));
-	lowBandPassR1.setCoefficients(coeff.makeHighPass(m_iSampleRate, (fcLow <= m_iSampleRate * 0.5 ? fcLow : m_iSampleRate * 0.5)));
-	lowBandPassR2.setCoefficients(coeff.makeHighPass(m_iSampleRate, (fcLow <= m_iSampleRate * 0.5 ? fcLow : m_iSampleRate * 0.5)));
+	const double frequency = jmin(double(m_fMBCompFcLow_smoothed.getNextValue()), m_iSampleRate * 0.5);
+	const auto below = IIRCoefficients::makeLowPass(m_iSampleRate, frequency);
+	const auto above = IIRCoefficients::makeHighPass(m_iSampleRate, frequency);
+	for (auto& edges : m_edges)
+		for (int i = 0; i < 2; i++) {
+			edges.low[i].setCoefficients(below);
+			edges.middle[i].setCoefficients(above);
+		}
 }
 
 void CVASTMultibandCompressor::adjustHighband() {
-	float fcHigh = m_fMBCompFcHigh_smoothed.getNextValue();
-	highPassL1.setCoefficients(coeff.makeHighPass(m_iSampleRate, (fcHigh <= m_iSampleRate * 0.5 ? fcHigh : m_iSampleRate * 0.5)));
-	highPassL2.setCoefficients(coeff.makeHighPass(m_iSampleRate, (fcHigh <= m_iSampleRate * 0.5 ? fcHigh : m_iSampleRate * 0.5)));
-	highPassR1.setCoefficients(coeff.makeHighPass(m_iSampleRate, (fcHigh <= m_iSampleRate * 0.5 ? fcHigh : m_iSampleRate * 0.5)));
-	highPassR2.setCoefficients(coeff.makeHighPass(m_iSampleRate, (fcHigh <= m_iSampleRate * 0.5 ? fcHigh : m_iSampleRate * 0.5)));
-
-	highBandPassL1.setCoefficients(coeff.makeLowPass(m_iSampleRate, (fcHigh <= m_iSampleRate * 0.5 ? fcHigh : m_iSampleRate * 0.5)));
-	highBandPassL2.setCoefficients(coeff.makeLowPass(m_iSampleRate, (fcHigh <= m_iSampleRate * 0.5 ? fcHigh : m_iSampleRate * 0.5)));
-	highBandPassR1.setCoefficients(coeff.makeLowPass(m_iSampleRate, (fcHigh <= m_iSampleRate * 0.5 ? fcHigh : m_iSampleRate * 0.5)));
-	highBandPassR2.setCoefficients(coeff.makeLowPass(m_iSampleRate, (fcHigh <= m_iSampleRate * 0.5 ? fcHigh : m_iSampleRate * 0.5)));
-}
-
-void CVASTMultibandCompressor::processBlock (AudioSampleBuffer& buffer, MidiBuffer& midiMessages, const int numSamples) {
-	if (isOffAndShallBeOff() == true) return;
-
- 	ScopedNoDenormals noDenormals;
-    
-	//===================================================//
-	//   Create and Empty Buffers                        //
-	//===================================================//
-
-	AudioSampleBuffer lpFilterBuffer;
-	AudioSampleBuffer hpFilterBuffer;
-	AudioSampleBuffer bpFilterBuffer;
-
-	AudioSampleBuffer lpCompFilterBuffer;
-	AudioSampleBuffer hpCompFilterBuffer;
-	AudioSampleBuffer bpCompFilterBuffer;
-
-	lpFilterBuffer.setSize(2, numSamples);
-	lpFilterBuffer.clear();
-
-	hpFilterBuffer.setSize(2, numSamples);
-	hpFilterBuffer.clear();
-
-	bpFilterBuffer.setSize(2, numSamples);
-	bpFilterBuffer.clear();
-
-	lpCompFilterBuffer.setSize(2, numSamples);
-	lpCompFilterBuffer.clear();
-
-	hpCompFilterBuffer.setSize(2, numSamples);
-	hpCompFilterBuffer.clear();
-
-	bpCompFilterBuffer.setSize(2, numSamples);
-	bpCompFilterBuffer.clear();
-
-	lpFilterBuffer.copyFrom(0, 0, buffer.getReadPointer(0, 0), numSamples);
-	lpFilterBuffer.copyFrom(1, 0, buffer.getReadPointer(1, 0), numSamples);
-	hpFilterBuffer.copyFrom(0, 0, buffer.getReadPointer(0, 0), numSamples);
-	hpFilterBuffer.copyFrom(1, 0, buffer.getReadPointer(1, 0), numSamples);
-	bpFilterBuffer.copyFrom(0, 0, buffer.getReadPointer(0, 0), numSamples);
-	bpFilterBuffer.copyFrom(1, 0, buffer.getReadPointer(1, 0), numSamples);
-
-	//===================================================//
-	//   Apply Filters to Buffers                        //
-	//===================================================//
-
-	//CHVAST Check for nands
-	
-	modMatrixInputState l_inputState = ((VASTAudioProcessor*)my_processor)->m_pVASTXperience.m_Poly.getOldestNotePlayedInputState(0); // make parameter oldest or newest
-	if (m_Set->modMatrixDestinationSetFast(MODMATDEST::CompressorLowFreq)) {
-		m_fMBCompFcLow_smoothed.setTargetValue(m_Set->getParameterValueWithMatrixModulation(m_fMBCompFcLow, MODMATDEST::CompressorLowFreq, &l_inputState));
-	}
-	if (m_fMBCompFcLow_smoothed.isSmoothing())
-		adjustLowband();
-	m_fMBCompFcLow_smoothed.skip(numSamples);
-	if (m_Set->modMatrixDestinationSetFast(MODMATDEST::CompressorHighFreq)) {
-		m_fMBCompFcHigh_smoothed.setTargetValue(m_Set->getParameterValueWithMatrixModulation(m_fMBCompFcHigh, MODMATDEST::CompressorHighFreq, &l_inputState));
-	}
-	if (m_fMBCompFcHigh_smoothed.isSmoothing())
-		adjustHighband();
-	m_fMBCompFcHigh_smoothed.skip(numSamples);
-
-	lowPassL1.processSamples(lpFilterBuffer.getWritePointer(0), numSamples);
-	lowPassR1.processSamples(lpFilterBuffer.getWritePointer(1), numSamples);
-	lowPassL2.processSamples(lpFilterBuffer.getWritePointer(0), numSamples);
-	lowPassR2.processSamples(lpFilterBuffer.getWritePointer(1), numSamples);
-
-	lowBandPassL1.processSamples(bpFilterBuffer.getWritePointer(0), numSamples);
-	lowBandPassR1.processSamples(bpFilterBuffer.getWritePointer(1), numSamples);
-	lowBandPassL2.processSamples(bpFilterBuffer.getWritePointer(0), numSamples);
-	lowBandPassR2.processSamples(bpFilterBuffer.getWritePointer(1), numSamples);
-
-	highBandPassL1.processSamples(bpFilterBuffer.getWritePointer(0), numSamples);
-	highBandPassR1.processSamples(bpFilterBuffer.getWritePointer(1), numSamples);
-	highBandPassL2.processSamples(bpFilterBuffer.getWritePointer(0), numSamples);
-	highBandPassR2.processSamples(bpFilterBuffer.getWritePointer(1), numSamples);
-
-	highPassL1.processSamples(hpFilterBuffer.getWritePointer(0), numSamples);
-	highPassR1.processSamples(hpFilterBuffer.getWritePointer(1), numSamples);
-	highPassL2.processSamples(hpFilterBuffer.getWritePointer(0), numSamples);
-	highPassR2.processSamples(hpFilterBuffer.getWritePointer(1), numSamples);
-
-
-	//===================================================//
-	//   Apply Compressors to Buffers                    //
-	//===================================================//
-
-	if (*m_bMBCompOffOn == static_cast<int>(SWITCH::SWITCH_ON))
-	{
-		lpCompFilterBuffer.addFrom(0, 0, lpFilterBuffer, 0, 0, numSamples, 0.5);
-		lpCompFilterBuffer.addFrom(0, 0, lpFilterBuffer, 1, 0, numSamples, 0.5);
-		//compression : calculates the control voltage
-		compressorLB(buffer, 0, l_inputState, numSamples);
-																 
-		for (int i = 0; i < numSamples; ++i)
-		{
-			lpFilterBuffer.getWritePointer(0)[i] *= c_lf[i];
-			lpFilterBuffer.getWritePointer(1)[i] *= c_lf[i];
+	const double frequency = jmin(double(m_fMBCompFcHigh_smoothed.getNextValue()), m_iSampleRate * 0.5);
+	const auto below = IIRCoefficients::makeLowPass(m_iSampleRate, frequency);
+	const auto above = IIRCoefficients::makeHighPass(m_iSampleRate, frequency);
+	for (auto& edges : m_edges)
+		for (int i = 0; i < 2; i++) {
+			edges.middle[2 + i].setCoefficients(below);
+			edges.high[i].setCoefficients(above);
 		}
-		lpCompFilterBuffer.clear(0, 0, numSamples);
-
-		bpCompFilterBuffer.addFrom(0, 0, bpFilterBuffer, 0, 0, numSamples, 0.5);
-		bpCompFilterBuffer.addFrom(0, 0, bpFilterBuffer, 1, 0, numSamples, 0.5);
-		//compression : calculates the control voltage
-		compressorMB(bpCompFilterBuffer, 0, l_inputState, numSamples);
-											 
-		for (int i = 0; i < numSamples; ++i)
-		{
-			bpFilterBuffer.getWritePointer(0)[i] *= c_mf[i];
-			bpFilterBuffer.getWritePointer(1)[i] *= c_mf[i];
-		}
-		bpCompFilterBuffer.clear(0, 0, numSamples);
-
-		hpCompFilterBuffer.addFrom(0, 0, hpFilterBuffer, 0, 0, numSamples, 0.5);
-		hpCompFilterBuffer.addFrom(0, 0, hpFilterBuffer, 1, 0, numSamples, 0.5);
-		//compression : calculates the control voltage
-		compressorHB(hpCompFilterBuffer, 0, l_inputState, numSamples);
-											 
-		for (int i = 0; i < numSamples; ++i)
-		{
-			hpFilterBuffer.getWritePointer(0)[i] *= c_hf[i];
-			hpFilterBuffer.getWritePointer(1)[i] *= c_hf[i];
-		}
-		hpCompFilterBuffer.clear(0, 0, numSamples);
-
-		float fSoftmixStart = (float(m_iSoftFade) / float(C_MAX_SOFTFADE));
-		for (int i = 0; i < numSamples; ++i)
-			checkSoftFade();
-		float fSoftmixEnd = (float(m_iSoftFade) / float(C_MAX_SOFTFADE));
-		for (int channel = 0; channel < m_iNumChannels; channel++) {
-			buffer.copyFrom(channel, 0, lpFilterBuffer, channel, 0, numSamples);
-			buffer.addFrom(channel, 0, bpFilterBuffer, channel, 0, numSamples);
-			buffer.addFrom(channel, 0, hpFilterBuffer, channel, 0, numSamples);
-		}
-		buffer.applyGainRamp(0, numSamples, fSoftmixStart, fSoftmixEnd);
-	}
-
-    //======================================
 }
 
 //==============================================================================
 
-// Low compressor function
-void CVASTMultibandCompressor::compressorLB(AudioSampleBuffer &buffer, int m, modMatrixInputState& inputState, const int numSamples) {
-    float thresholdLB {};
-	float tauAttackLB = *m_fMBCompAttackLB;
-	float tauReleaseLB = *m_fMBCompReleaseLB;
-    float ratioLB {};
-    float makeUpGainLB {};
-
-	float alphaAttackLB = exp(-1 / (0.001 * m_iSampleRate * tauAttackLB));
-	float alphaReleaseLB = exp(-1 / (0.001 * m_iSampleRate * tauReleaseLB));
-	for (int i = 0; i < numSamples; ++i)
-	{
-		inputState.currentFrame = i;
-		if (m_Set->modMatrixDestinationSetFast(MODMATDEST::CompressorThresholdLowBand)) {
-			m_fMBCompThresholdLB_smoothed.setTargetValue(m_Set->getParameterValueWithMatrixModulation(m_fMBCompThresholdLB, MODMATDEST::CompressorThresholdLowBand, &inputState));
-		}
-		thresholdLB = m_fMBCompThresholdLB_smoothed.getNextValue();
-		
-		if (m_Set->modMatrixDestinationSetFast(MODMATDEST::CompressorRatioLowBand)) {
-			m_fMBCompRatioLB_smoothed.setTargetValue(m_Set->getParameterValueWithMatrixModulation(m_fMBCompRatioLB, MODMATDEST::CompressorRatioLowBand, &inputState));
-		}
-		ratioLB = m_fMBCompRatioLB_smoothed.getNextValue();
-
-		if (m_Set->modMatrixDestinationSetFast(MODMATDEST::CompressorLowGain)) {
-			m_fMBCompGainLB_smoothed.setTargetValue(m_Set->getParameterValueWithMatrixModulation(m_fMBCompGainLB, MODMATDEST::CompressorLowGain, &inputState));
-		}
-		makeUpGainLB = m_fMBCompGainLB_smoothed.getNextValue();
-
-		//Level detection- estimate level using peak detector
-		if (fabs(buffer.getWritePointer(m)[i]) < 0.000001) x_g_lf[i] = -120;
-		else x_g_lf[i] = 20 * log10(fabs(buffer.getWritePointer(m)[i]));
-		//Gain computer- static apply input/output curve
-		if (x_g_lf[i] >= thresholdLB) y_g_lf[i] = thresholdLB + (x_g_lf[i] - thresholdLB) / ratioLB;
-		else y_g_lf[i] = x_g_lf[i];
-		x_l_lf[i] = x_g_lf[i] - y_g_lf[i];
-		//Ballistics- smoothing of the gain 
-		if (x_l_lf[i]>m_yL_prevLB)  y_l_lf[i] = alphaAttackLB * m_yL_prevLB + (1 - alphaAttackLB) * x_l_lf[i];
-		else				 y_l_lf[i] = alphaReleaseLB * m_yL_prevLB + (1 - alphaReleaseLB) * x_l_lf[i];
-		//find control
-		c_lf[i] = pow(10, (makeUpGainLB - y_l_lf[i]) / 20);
-		m_yL_prevLB = y_l_lf[i];
-	}
+void CVASTMultibandCompressor::Band::prepare(double sampleRate) {
+	for (auto* value : { &threshold, &ratioNow, &gain })
+		value->reset(sampleRate, 0.02);
 }
 
-// Mid compressor function
-void CVASTMultibandCompressor::compressorMB(AudioSampleBuffer &buffer, int m, modMatrixInputState& inputState, const int numSamples) {
-    float thresholdMB {};
-	float tauAttackMB = *m_fMBCompAttackMB;
-	float tauReleaseMB = *m_fMBCompReleaseMB;
-    float ratioMB {};
-    float makeUpGainMB {};
-
-	float alphaAttackMB = exp(-1 / (0.001 * m_iSampleRate * tauAttackMB));
-	float alphaReleaseMB = exp(-1 / (0.001 * m_iSampleRate * tauReleaseMB));
-	for (int i = 0; i < numSamples; ++i)
-	{
-		inputState.currentFrame = i;
-		if (m_Set->modMatrixDestinationSetFast(MODMATDEST::CompressorThresholdMidBand)) {
-			m_fMBCompThresholdMB_smoothed.setTargetValue(m_Set->getParameterValueWithMatrixModulation(m_fMBCompThresholdMB, MODMATDEST::CompressorThresholdMidBand, &inputState));
-		}
-		thresholdMB = m_fMBCompThresholdMB_smoothed.getNextValue();
-
-		if (m_Set->modMatrixDestinationSetFast(MODMATDEST::CompressorRatioMidBand)) {
-			m_fMBCompRatioMB_smoothed.setTargetValue(m_Set->getParameterValueWithMatrixModulation(m_fMBCompRatioMB, MODMATDEST::CompressorRatioMidBand, &inputState));
-		}
-		ratioMB = m_fMBCompRatioMB_smoothed.getNextValue();
-
-		if (m_Set->modMatrixDestinationSetFast(MODMATDEST::CompressorMidGain)) {
-			m_fMBCompGainMB_smoothed.setTargetValue(m_Set->getParameterValueWithMatrixModulation(m_fMBCompGainMB, MODMATDEST::CompressorMidGain, &inputState));
-		}
-		makeUpGainMB = m_fMBCompGainMB_smoothed.getNextValue();
-
-		//Level detection- estimate level using peak detector
-		if (fabs(buffer.getWritePointer(m)[i]) < 0.000001) x_g_mf[i] = -120;
-		else x_g_mf[i] = 20 * log10(fabs(buffer.getWritePointer(m)[i]));
-		//Gain computer- static apply input/output curve
-		if (x_g_mf[i] >= thresholdMB) y_g_mf[i] = thresholdMB + (x_g_mf[i] - thresholdMB) / ratioMB;
-		else y_g_mf[i] = x_g_mf[i];
-		x_l_mf[i] = x_g_mf[i] - y_g_mf[i];
-		//Ballistics- smoothing of the gain
-		if (x_l_mf[i]>m_yL_prevMB)  y_l_mf[i] = alphaAttackMB * m_yL_prevMB + (1 - alphaAttackMB) * x_l_mf[i];
-		else				 y_l_mf[i] = alphaReleaseMB * m_yL_prevMB + (1 - alphaReleaseMB) * x_l_mf[i];
-		//find control
-		c_mf[i] = pow(10, (makeUpGainMB - y_l_mf[i]) / 20);
-		m_yL_prevMB = y_l_mf[i];
-	}
+void CVASTMultibandCompressor::Band::beginBlock(double sampleRate) {
+	attack = float(std::exp(-1000.0 / (sampleRate * attack_ms[0]->load())));
+	release = float(std::exp(-1000.0 / (sampleRate * release_ms[0]->load())));
 }
 
-//High compressor function
-void CVASTMultibandCompressor::compressorHB(AudioSampleBuffer &buffer, int m, modMatrixInputState& inputState, const int numSamples) {
-    float thresholdHB {};
-	float tauAttackHB = *m_fMBCompAttackHB;
-	float tauReleaseHB = *m_fMBCompReleaseHB;
-    float ratioHB {};
-    float makeUpGainHB {};
+// Gives the factor for the band from the level of what it listens to
+float CVASTMultibandCompressor::Band::process(float level, CVASTSettings& settings, modMatrixInputState& inputState) {
+	const auto follow = [&](LinearSmoothedValue<float>& value, std::atomic<float>* parameter, int destination) {
+		if (settings.modMatrixDestinationSetFast(destination))
+			value.setTargetValue(settings.getParameterValueWithMatrixModulation(parameter, destination, &inputState));
+		return value.getNextValue();
+	};
+	const float threshold_dBNow = follow(threshold, *threshold_dB, thresholdDestination);
+	const float ratioValue = follow(ratioNow, *ratio, ratioDestination);
+	const float gain_dBNow = follow(gain, *gain_dB, gainDestination);
 
-	float alphaAttackHB = exp(-1 / (0.001 * m_iSampleRate * tauAttackHB));
-	float alphaReleaseHB = exp(-1 / (0.001 * m_iSampleRate * tauReleaseHB));
-	for (int i = 0; i < numSamples; ++i)
-	{
+	const float magnitude = std::fabs(level);
+	const float level_dB = magnitude < 0.000001f ? -120.f : 20.f * std::log10(magnitude);
+	const float over_dB = level_dB - threshold_dBNow;
+	const float wanted_dB = over_dB >= 0.f ? over_dB - over_dB / ratioValue : 0.f;
+	const float stay = wanted_dB > reduction_dB ? attack : release;
+	reduction_dB = stay * reduction_dB + (1.f - stay) * wanted_dB;
+	return std::pow(10.f, (gain_dBNow - reduction_dB) / 20.f);
+}
+
+void CVASTMultibandCompressor::processBlock(AudioSampleBuffer& buffer, MidiBuffer&, const int numSamples) {
+	if (isOffAndShallBeOff() == true) return;
+
+	ScopedNoDenormals noDenormals;
+
+	modMatrixInputState inputState = ((VASTAudioProcessor*)my_processor)->m_pVASTXperience.m_Poly.getOldestNotePlayedInputState(0); // make parameter oldest or newest
+	if (m_Set->modMatrixDestinationSetFast(MODMATDEST::CompressorLowFreq))
+		m_fMBCompFcLow_smoothed.setTargetValue(m_Set->getParameterValueWithMatrixModulation(m_fMBCompFcLow, MODMATDEST::CompressorLowFreq, &inputState));
+	if (m_fMBCompFcLow_smoothed.isSmoothing())
+		adjustLowband();
+	m_fMBCompFcLow_smoothed.skip(numSamples);
+	if (m_Set->modMatrixDestinationSetFast(MODMATDEST::CompressorHighFreq))
+		m_fMBCompFcHigh_smoothed.setTargetValue(m_Set->getParameterValueWithMatrixModulation(m_fMBCompFcHigh, MODMATDEST::CompressorHighFreq, &inputState));
+	if (m_fMBCompFcHigh_smoothed.isSmoothing())
+		adjustHighband();
+	m_fMBCompFcHigh_smoothed.skip(numSamples);
+
+	const bool isOn = *m_bMBCompOffOn == static_cast<int>(SWITCH::SWITCH_ON);
+	for (auto& band : m_bands)
+		band.beginBlock(m_iSampleRate);
+
+	float* channels[] = { buffer.getWritePointer(0), buffer.getWritePointer(1) };
+	for (int i = 0; i < numSamples; ++i) {
+		float split[3][2];
+		for (int c = 0; c < 2; c++) {
+			auto& edges = m_edges[c];
+			const float input = channels[c][i];
+			split[low][c] = edges.low[1].process(edges.low[0].process(input));
+			split[middle][c] = input;
+			for (auto& filter : edges.middle)
+				split[middle][c] = filter.process(split[middle][c]);
+			split[high][c] = edges.high[1].process(edges.high[0].process(input));
+		}
+		if (! isOn) // the filters go on
+			continue;
+
 		inputState.currentFrame = i;
-		if (m_Set->modMatrixDestinationSetFast(MODMATDEST::CompressorThresholdHighBand)) {
-			m_fMBCompThresholdHB_smoothed.setTargetValue(m_Set->getParameterValueWithMatrixModulation(m_fMBCompThresholdHB, MODMATDEST::CompressorThresholdHighBand, &inputState));
+		float mixed[2] = {};
+		for (int b = 0; b < 3; b++) {
+			// the low band listens to the left input before the filters
+			const float level = b == low ? channels[0][i] : 0.5f * split[b][0] + 0.5f * split[b][1];
+			const float factor = m_bands[b].process(level, *m_Set, inputState);
+			mixed[0] += factor * split[b][0];
+			mixed[1] += factor * split[b][1];
 		}
-		thresholdHB = m_fMBCompThresholdHB_smoothed.getNextValue();
+		channels[0][i] = mixed[0];
+		channels[1][i] = mixed[1];
+	}
+	for (auto& edges : m_edges) {
+		for (auto& filter : edges.low) filter.snapToZero();
+		for (auto& filter : edges.middle) filter.snapToZero();
+		for (auto& filter : edges.high) filter.snapToZero();
+	}
 
-		if (m_Set->modMatrixDestinationSetFast(MODMATDEST::CompressorRatioHighBand)) {
-			m_fMBCompRatioHB_smoothed.setTargetValue(m_Set->getParameterValueWithMatrixModulation(m_fMBCompRatioHB, MODMATDEST::CompressorRatioHighBand, &inputState));
-		}
-		ratioHB = m_fMBCompRatioHB_smoothed.getNextValue();
-
-		if (m_Set->modMatrixDestinationSetFast(MODMATDEST::CompressorHighGain)) {
-			m_fMBCompGainHB_smoothed.setTargetValue(m_Set->getParameterValueWithMatrixModulation(m_fMBCompGainHB, MODMATDEST::CompressorHighGain, &inputState));
-		}
-		makeUpGainHB = m_fMBCompGainHB_smoothed.getNextValue();
-
-		//Level detection- estimate level using peak detector
-		if (fabs(buffer.getWritePointer(m)[i]) < 0.000001) x_g_hf[i] = -120;
-		else x_g_hf[i] = 20 * log10(fabs(buffer.getWritePointer(m)[i]));
-		//Gain computer- static apply input/output curve
-		if (x_g_hf[i] >= thresholdHB) y_g_hf[i] = thresholdHB + (x_g_hf[i] - thresholdHB) / ratioHB;
-		else y_g_hf[i] = x_g_hf[i];
-		x_l_hf[i] = x_g_hf[i] - y_g_hf[i];
-		//Ballistics- smoothing of the gain
-		if (x_l_hf[i]>m_yL_prevHB)  y_l_hf[i] = alphaAttackHB * m_yL_prevHB + (1 - alphaAttackHB) * x_l_hf[i];
-		else				 y_l_hf[i] = alphaReleaseHB * m_yL_prevHB + (1 - alphaReleaseHB) * x_l_hf[i];
-		//find control
-		c_hf[i] = pow(10, (makeUpGainHB - y_l_hf[i]) / 20);
-		m_yL_prevHB = y_l_hf[i];
+	if (isOn) {
+		const float fadeStart = float(m_iSoftFade) / float(C_MAX_SOFTFADE);
+		for (int i = 0; i < numSamples; ++i)
+			checkSoftFade();
+		buffer.applyGainRamp(0, numSamples, fadeStart, float(m_iSoftFade) / float(C_MAX_SOFTFADE));
 	}
 }
 

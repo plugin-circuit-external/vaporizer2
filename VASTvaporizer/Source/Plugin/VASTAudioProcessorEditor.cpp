@@ -122,10 +122,11 @@ void VASTAudioProcessorEditor::timerCallback(int timerID) {
 		myProcessor->m_editorIsProbablyVisible.store(true);
 	if (timerID == 1) { //component update
 		if (myProcessor->m_bShallComponentValueUpdate.load()) {
-			if (myProcessor->m_shallComponentUpdate != "") {
-				VASTSlider* lslider = dynamic_cast<VASTSlider*>(findChildComponentWithName(vaporizerComponent.get(), myProcessor->m_shallComponentUpdate));
+			const String name = myProcessor->getComponentToUpdate();
+			if (name != "") {
+				VASTSlider* lslider = dynamic_cast<VASTSlider*>(findChildComponentWithName(vaporizerComponent.get(), name));
 				if (lslider != nullptr) {
-					if (lslider->getComponentID().equalsIgnoreCase(myProcessor->m_shallComponentUpdate)) {
+					if (lslider->getComponentID().equalsIgnoreCase(name)) {
 						float sVal = lslider->getRange().getStart() + (lslider->getRange().getEnd() - lslider->getRange().getStart()) * jlimit<float>(0.f, 1.f, myProcessor->m_shallComponentUpdateValue);
 						lslider->setValue(sVal, NotificationType::sendNotificationAsync);
 					}
@@ -136,10 +137,6 @@ void VASTAudioProcessorEditor::timerCallback(int timerID) {
 	}
 	else { //ui update
 		vaporizerComponent->setLicenseText(myProcessor->getLicenseText(), myProcessor->isInErrorState(), myProcessor->getErrorState());
-
-		if (myProcessor->m_showNewerVersionPopup) {
-			showNewerVersionPopup();
-		}
 
 		if (myProcessor->needsUIInit()) {
 			vaporizerComponent->initAll();
@@ -276,34 +273,6 @@ void VASTAudioProcessorEditor::setActiveLookAndFeel(int no) {
 
 VASTLookAndFeel* VASTAudioProcessorEditor::getCurrentVASTLookAndFeel() {
 	return getProcessor()->getCurrentVASTLookAndFeel();
-}
-
-void VASTAudioProcessorEditor::showNewerVersionPopup() {
-    if (vaporizerComponent.get() == nullptr)
-        return;
-	getProcessor()->m_showNewerVersionPopup = false;
-	//transportable alertwindows without modalloop! https://forum.juce.com/t/is-there-a-easy-way-to-replace-alertwindow-runmodalloop/15072/16
-	m_alertWindow = std::make_unique<juce::AlertWindow>(TRANS("Newer version " + getProcessor()->m_newerVersionThatIsAvailble +" available"), TRANS("Please visit the website and download the newest version of Vaporizer2."), juce::AlertWindow::InfoIcon, this);
-	m_alertWindow->setLookAndFeel(getProcessor()->getCurrentVASTLookAndFeel());
-	m_alertWindow->addButton("Continue", 0, juce::KeyPress(), juce::KeyPress());
-	m_alertWindow->addButton("Open Website", 1, juce::KeyPress(), juce::KeyPress());
-	m_alertWindow->addTextBlock(L"Please download here: https://www.vast-dynamics.com/?q=products.");
-	m_alertWindow->grabKeyboardFocus();
-	vaporizerComponent->addChildComponent(m_alertWindow.get());
-	m_alertWindow->setCentreRelative(0.5f, 0.5f);
-	m_alertWindow->enterModalState(true, ModalCallbackFunction::create([this](int returnValue) {
-		if (returnValue == 1) {
-			const URL websiteurl = URL("https://www.vast-dynamics.com/?q=products");
-			bool worked = websiteurl.launchInDefaultBrowser();
-#ifdef _DEBUG
-			if (!worked)
-				VDBG("Launch browser did not work.");
-#endif
-            worked = true;
-		}
-		m_alertWindow->setLookAndFeel(nullptr);
-		m_alertWindow = nullptr;
-	}), true);
 }
 
 void VASTAudioProcessorEditor::randomizePatch() {

@@ -17,6 +17,27 @@ Has LFO
 #include "Filter/VASTQFilter.h"
 #include <vector>
 
+//notes in ascending order, without allocations
+class VASTNoteSet {
+public:
+	int size() const { return m_num; }
+	int operator[](int i) const { return m_notes[i]; }
+	int& getReference(int i) { return m_notes[i]; }
+	void clear() { m_num = 0; }
+	bool contains(int note) const { return std::find(m_notes, m_notes + m_num, note) != m_notes + m_num; }
+	void add(int note) {
+		if (m_num >= 128 || contains(note)) return;
+		int i = m_num++;
+		for (; i > 0 && m_notes[i - 1] > note; i--) m_notes[i] = m_notes[i - 1];
+		m_notes[i] = note;
+	}
+	void removeValue(int note) { m_num = int(std::remove(m_notes, m_notes + m_num, note) - m_notes); }
+
+private:
+	int m_notes[128] {};
+	int m_num = 0;
+};
+
 class CVASTPoly	
 {
 	friend class CVASTXperience;
@@ -87,7 +108,7 @@ public:
 
 	CVASTSettings * m_Set;
 	void initArp();
-	SortedSet<int> m_ARP_midiInNotes;
+	VASTNoteSet m_ARP_midiInNotes;
 
 private:
 	CVASTSingleNote* m_singleNote[C_MAX_POLY]; //pointer since it will be stored as voices in synthesiers ownned array // must not be accessed directly from the UI, not thread safe
@@ -103,9 +124,10 @@ private:
     std::atomic<int> m_lastInitPoly = 0;
 
 	void doArp(sRoutingBuffers &routingBuffers, MidiBuffer& midiMessages);	
-	SortedSet<int> m_ARP_currentARPNoteValues;
+	VASTNoteSet m_ARP_currentARPNoteValues;
 	
-	int m_ARP_currentNote, m_ARP_currentStep, m_ARP_direction = 0;
+	int m_ARP_currentNote = 0, m_ARP_currentStep = 0, m_ARP_direction = 0;
+	MidiBuffer m_midiWork; //has room from the start
 	double m_ARP_time = 0;
 	
 	VASTSynthesiser m_OscillatorSynthesizer{ myProcessor };

@@ -66,12 +66,6 @@ public:
     void mouseDown (const juce::MouseEvent& e) override;
 
     // Binary resources:
-    static const char* dragdrop_png;
-    static const int dragdrop_pngSize;
-    static const char* dragdrop_over_png;
-    static const int dragdrop_over_pngSize;
-    static const char* move_grabber_png;
-    static const int move_grabber_pngSize;
 
 
 private:
@@ -84,6 +78,9 @@ private:
 #endif
 
     std::unique_ptr<FileChooser> myChooser;
+	void savePreset (const File& initialFile);
+	void setNameFrom (const File& presetFile);
+	void writePreset (File presetFile);
     //[/UserVariables]
 
     //==============================================================================

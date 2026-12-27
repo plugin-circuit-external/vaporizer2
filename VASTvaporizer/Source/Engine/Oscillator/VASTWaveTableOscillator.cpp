@@ -1,14 +1,5 @@
 /*
  VAST Dynamics Audio Software (TM)
- 
- //  Adapted from Nigel Redmon on 5/15/12
- //  EarLevel Engineering: earlevel.com
- //  Copyright 2012 Nigel Redmon
- //
- //  For a complete explanation of the wavetable oscillator and code,
- //  read the series of articles by the author, starting here:
- //  www.earlevel.com/main/2012/05/03/a-wavetable-oscillator-introduction/
- 
  */
 
 #include "VASTWaveTableOscillator.h"
@@ -108,12 +99,22 @@ void CVASTWaveTableOscillator::init() {
         m_fPlayedFrequency_Hz[i] = 0.0f;
         
         m_fDriftLfo[i] = 0.f;
-        m_fDriftLfo[i] = 0.f;
+        m_fDriftLfo2[i] = 0.f;
     }
     
     //portamento not here
     m_fFMFreq = 0.f;
     resetSmoothers();
+}
+
+void CVASTWaveTableOscillator::forgetNote() {
+    m_fBaseFreqPortamento_smoothed.setCurrentAndTargetValue(0.f);
+    m_fNoiseLowCut_smoothed.setCurrentAndTargetValue(0.f);
+    m_fNoiseHighCut_smoothed.setCurrentAndTargetValue(0.f);
+    m_fNoiseResonance_smoothed.setCurrentAndTargetValue(0.f);
+    m_fPitchBendNote = 1.0f;
+    m_fPitchBendZone = 1.0f;
+    m_uMIDINote = 0;
 }
 
 void CVASTWaveTableOscillator::resetSmoothers() {
@@ -161,7 +162,6 @@ float CVASTWaveTableOscillator::drift_noise(float& lastval)
     return lastval * c_driftm;
 }
 
-// note: if you don't keep this in the range of 0-1, you'll need to make changes elsewhere
 void CVASTWaveTableOscillator::setFrequency(int unisonOsci, bool restart) {
     //new drift
     float driftAmount = 0.f;
@@ -204,19 +204,12 @@ void CVASTWaveTableOscillator::setFMFreq(float fmFreq) {
     m_fFMFreq = fmFreq;
 }
 
+// One step on. The phase runs from 0 to 1, forwards or (by frequency modulation) backwards; true at a new turn forwards
 bool CVASTWaveTableOscillator::updatePhase(int unisonOsci) {
-    phasor[unisonOsci] += phaseInc[unisonOsci];
-    
-    bool wrap = false;
-    float curPhase = phasor[unisonOsci];
-    if (curPhase < 0.0) { //for FM negative freqs
-        phasor[unisonOsci] -= int(curPhase) - 1; //- * - = +
-    } else if (curPhase >= 1.0) {
-        phasor[unisonOsci] -= int(curPhase);
-        wrap = true;
-    }
-    //else if (phasor[unisonOsci] == 0.f) wrap = true; //does not happen??
-    return wrap;
+    const float moved = phasor[unisonOsci] + phaseInc[unisonOsci];
+    const float rest = moved - std::floor(moved);
+    phasor[unisonOsci] = rest >= 0.f && rest < 1.f ? rest : 0.f; // rounded up to 1, or not a number
+    return moved >= 1.f;
 }
 
 void CVASTWaveTableOscillator::setPortamentoStart(int midinote, bool reset) {
@@ -535,7 +528,7 @@ bool CVASTWaveTableOscillator::getOsci(float* pOutput) {
     m_fLastValue = lFiltered;
     *pOutput = lFiltered;
     
-    // advance - very important! Call to getOsci advances the phasors!
+    // a call to getOsci advances the phase
     updatePhase(0);
     m_bSmoothersTakeNextValue = false;
     return true;
@@ -704,7 +697,7 @@ float CVASTWaveTableOscillator::doWhiteNoiseFast()
 {
     float fNoise = 0.0;
     
-#if defined _WINDOWS || defined _WINDLL || (__GLIBC__ == 2 && __GLIBC_MINOR__ < 36)
+#if VAST_WCLAP || defined _WINDOWS || defined _WINDLL || (__GLIBC__ == 2 && __GLIBC_MINOR__ < 36)
     // fNoise is 0 -> 2147483647.0
     fNoise = (float)rand31_next();
     

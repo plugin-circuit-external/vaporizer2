@@ -177,7 +177,53 @@ void CVASTSingleNote::setWTPosSmooth(int bank) {
 	setWTPosSmooth(bank, fMorph);
 }
 
+void CVASTSingleNote::silence() {
+	clearCurrentNote();
+	setKeyDown(false);
+	setSustainPedalDown(false);
+	setSostenutoPedalDown(false);
+	m_grainTable.clear();
+	m_grainSampleCount = 0;
+	m_allSampleCount = 0;
+	m_startPlayTimestamp = 0;
+	m_pitchBendNote = 1.f;
+	resetSoftFadeState();
+	m_uChannel = m_uChannelNext = 0;
+	m_uMIDINote = m_uMIDINoteNext = 0;
+	m_uVelocity = m_uVelocityNext = 0;
+	for (auto& oscillator : m_Oscillator)
+		oscillator.forgetNote();
+	m_OscillatorNoise.forgetNote();
+	for (auto& lfo : m_LFO_Osc)
+		lfo.forgetNote();
+	for (auto* smoother : { &m_SamplerGrainsGain_smoothed, &m_fPitchBendNote_smoothed, &m_fVoiceGain_smoothed, &m_fOscAGain_smoothed,
+			&m_fOscBGain_smoothed, &m_fOscCGain_smoothed, &m_fOscDGain_smoothed, &m_fNoiseGain_smoothed, &m_fSamplerGain_smoothed,
+			&m_fOscAPan_smoothed, &m_fOscBPan_smoothed, &m_fOscCPan_smoothed, &m_fOscDPan_smoothed, &m_fNoisePan_smoothed,
+			&m_fSamplerPan_smoothed, &m_fPitchMod_smoothed, &m_fPitchModSampler_smoothed, &m_fOscACents_smoothed, &m_fOscBCents_smoothed,
+			&m_fOscCCents_smoothed, &m_fOscDCents_smoothed, &m_fSamplerBaseFreqPortamento_smoothed, &m_fSamplerCents_smoothed })
+		smoother->setCurrentAndTargetValue(0.f);
+	for (int bank = 0; bank < 4; bank++) {
+		m_iCurCycleSamples[bank] = 0;
+		m_iLastCycleSamples[bank] = 0;
+		m_bIsStartOfCycle[bank] = false;
+		m_bIsFirstCycle[bank] = false;
+		m_bFreqsHaveToBeDoneForEachSample[bank] = false;
+		m_iLastFreqUpdate[bank] = 0;
+		m_currentWTPosFloatPercentage[bank] = 0.f;
+		m_safePhaseFloat[bank] = 0.f;
+		m_wtFXVal[bank] = 0.f;
+		m_wtFXType[bank] = 0;
+		m_wtFXTypeChanged[bank] = false;
+		m_wtFXVal_smoothed[bank].setCurrentAndTargetValue(0.f);
+		m_fOscWTPos_smoothed[bank].setCurrentAndTargetValue(0.f);
+		m_fPhaseOffset_smoothed[bank].setCurrentAndTargetValue(0.f);
+		m_fOscWTPos_atNoteOn[bank] = 0.f;
+	}
+}
+
 void CVASTSingleNote::prepareForPlay() {
+	m_softFadeBuffer.setSize(2, m_Set->m_nExpectedSamplesPerBlock, false, false, true);
+	m_grainTable.reserve(maxGrains);
 	for (int filter = 0; filter < 3; filter++) {
 		m_VCF[filter]->prepareForPlay();
 	}
@@ -190,8 +236,8 @@ void CVASTSingleNote::prepareForPlay() {
 		m_VCA.m_MSEG_Envelope[mseg].reset();
 	}
 
-	m_centerBuffer->setSize(1, m_Set->m_nExpectedSamplesPerBlock, false, false, false); //free  memory
-	m_velocityBuffer->setSize(1, m_Set->m_nExpectedSamplesPerBlock, false, false, false); //free  memory
+	m_centerBuffer->setSize(1, m_Set->m_nExpectedSamplesPerBlock, false, false, true);
+	m_velocityBuffer->setSize(1, m_Set->m_nExpectedSamplesPerBlock, false, false, true);
 
 	m_OscillatorNoise.init();
 	updateVariables();
@@ -410,6 +456,7 @@ void CVASTSingleNote::renderNextBlock(sRoutingBuffers& routingBuffers, int start
 }
 
 void CVASTSingleNote::samplerAddGrain(sGrainTable newGrain) {
+	if (m_grainTable.size() >= maxGrains) return;
 	m_grainTable.push_back(newGrain);
 }
 
@@ -501,7 +548,7 @@ void CVASTSingleNote::samplerRenderNextBlock(AudioSampleBuffer* outputBuffer, in
 
 		//inter onset http://citeseerx.ist.psu.edu/viewdoc/download?doi=10.1.1.198.9880&rep=rep1&type=pdf
 		if (samplerGrainInteronset > 1.f) {//1.f is off
-			int maxNumberGrains = (1.f / sqrtf(float(loopLength))) * 20000.f; //500?
+			const int maxNumberGrains = jmin(maxGrains, int((1.f / sqrtf(float(jmax(1, loopLength)))) * 20000.f)); //500?
 			int newGrainAfterSamples = ((101.f - samplerGrainInteronset) / 1000.f) * m_Set->m_nSampleRate; //101.f is param max
 			const int mindelay = 10;
 			if (newGrainAfterSamples <= mindelay) newGrainAfterSamples = mindelay;
@@ -673,6 +720,7 @@ void CVASTSingleNote::samplerRenderNextBlock(AudioSampleBuffer* outputBuffer, in
 						if (thisGrain->bLoopPingpong)
 							thisGrain->realPos = i_loopStart + thisGrain->iLoopEnd_old - thisGrain->realPos;
 					}
+					thisGrain->realPos = jlimit(0.0, double(soundLength - 1), thisGrain->realPos); //a grain that ends or a slow one with random detune may have passed the start
 
 					auto pos = (int)thisGrain->realPos;
 					auto alpha = (float)(thisGrain->realPos - pos);
@@ -1672,12 +1720,13 @@ void CVASTSingleNote::doWavetableBufferGet(const int bank, CVASTWaveTableOscilla
 			if (m_bSoftFadeCycleStarted[bank] && !m_bSoftFadeCycleEnded[bank]) { //end softfade here
 				//vassert(m_localVoiceBankWavetableSoftfade[bank]->getID() == m_Poly->m_OscBank[bank].m_iSingleNoteSoftFadeID.load()); //must not be changed in meantime //is changed by dynamic generation??
 				if (m_localVoiceBankWavetableSoftfade[bank] != nullptr) { //check why??
-                    std::unique_ptr<AudioSampleBuffer> softFadeBuffer(new AudioSampleBuffer(2, lOscBuffer->getNumSamples()));
+                    AudioSampleBuffer* const softFadeBuffer = &m_softFadeBuffer;
+			softFadeBuffer->setSize(2, lOscBuffer->getNumSamples(), false, false, true);
 					softFadeBuffer->clear();
 					bool lUpdated = false;
 					if (sectionlength > 0) {
 						//VDBG("doWavetableBufferGet  getWavetableInterpolateBuffer m_localVoiceBankWavetableSoftfade voice " + String(mVoiceNo) + " startSample " + String(nextStart) + " numSamples " + String(sectionlength) + " wtPosPerc " + String(m_currentWTPosFloatPercentage[bank]));
-						m_localVoiceBankWavetableSoftfade[bank]->getWavetableInterpolateBuffer(mOscillator, osciCount, softFadeBuffer.get(), nextStart, sectionlength, bInverter, m_Set->m_WTmode, mVoiceNo, bank, m_bIsFirstCycle[bank], m_bIsStartOfCycle[bank], m_currentWTPosFloatPercentage[bank], m_wtFXVal[bank], m_wtFXType[bank], m_iLastCycleSamples[bank], m_iCurCycleSamples[bank], m_localVoiceBankWavetable[bank].get(), lUpdated, m_Poly->m_OscBank[bank].getSoloMode());
+						m_localVoiceBankWavetableSoftfade[bank]->getWavetableInterpolateBuffer(mOscillator, osciCount, softFadeBuffer, nextStart, sectionlength, bInverter, m_Set->m_WTmode, mVoiceNo, bank, m_bIsFirstCycle[bank], m_bIsStartOfCycle[bank], m_currentWTPosFloatPercentage[bank], m_wtFXVal[bank], m_wtFXType[bank], m_iLastCycleSamples[bank], m_iCurCycleSamples[bank], m_localVoiceBankWavetable[bank].get(), lUpdated, m_Poly->m_OscBank[bank].getSoloMode());
 						if (lUpdated)
 							m_Poly->m_OscBank[bank].setChangedFlagOsc();
 					}
@@ -1764,12 +1813,13 @@ void CVASTSingleNote::doWavetableBufferGet(const int bank, CVASTWaveTableOscilla
 	if (m_bSoftFadeCycleStarted[bank] && !m_bSoftFadeCycleEnded[bank]) {
 		//vassert(m_localVoiceBankWavetableSoftfade[bank]->getID() == m_Poly->m_OscBank[bank].m_iSingleNoteSoftFadeID.load()); //must not be changed in meantime //is changed by dynamic generation??
 		if (m_localVoiceBankWavetableSoftfade[bank] != nullptr) { //check why??		
-            std::unique_ptr<AudioSampleBuffer> softFadeBuffer(new AudioSampleBuffer(2, lOscBuffer->getNumSamples()));
+            AudioSampleBuffer* const softFadeBuffer = &m_softFadeBuffer;
+			softFadeBuffer->setSize(2, lOscBuffer->getNumSamples(), false, false, true);
 			softFadeBuffer->clear();
 			bool lUpdated = false;
 			if (restlength > 0) {
 				//VDBG("doWavetableBufferGet  getWavetableInterpolateBuffer m_localVoiceBankWavetableSoftfade restlength voice " + String(mVoiceNo) + " startSample " + String(nextStart) + " numSamples " + String(restlength) + " wtPosPerc " + String(m_currentWTPosFloatPercentage[bank]));
-				m_localVoiceBankWavetableSoftfade[bank]->getWavetableInterpolateBuffer(mOscillator, osciCount, softFadeBuffer.get(), nextStart, restlength, bInverter, m_Set->m_WTmode, mVoiceNo, bank,  m_bIsFirstCycle[bank], m_bIsStartOfCycle[bank], m_currentWTPosFloatPercentage[bank], m_wtFXVal[bank], m_wtFXType[bank], m_iLastCycleSamples[bank], m_iCurCycleSamples[bank], m_localVoiceBankWavetable[bank].get(), lUpdated, m_Poly->m_OscBank[bank].getSoloMode());
+				m_localVoiceBankWavetableSoftfade[bank]->getWavetableInterpolateBuffer(mOscillator, osciCount, softFadeBuffer, nextStart, restlength, bInverter, m_Set->m_WTmode, mVoiceNo, bank,  m_bIsFirstCycle[bank], m_bIsStartOfCycle[bank], m_currentWTPosFloatPercentage[bank], m_wtFXVal[bank], m_wtFXType[bank], m_iLastCycleSamples[bank], m_iCurCycleSamples[bank], m_localVoiceBankWavetable[bank].get(), lUpdated, m_Poly->m_OscBank[bank].getSoloMode());
 				if (lUpdated)
 					m_Poly->m_OscBank[bank].setChangedFlagOsc();
 			}

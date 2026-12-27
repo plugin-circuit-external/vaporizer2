@@ -7,9 +7,7 @@ VAST Dynamics Audio Software (TM)
 #include "../VASTEngineHeader.h"
 #include "../VASTPluginConstants.h"
 #include "../VASTSettings.h"
-#include "../Filter/VASTDelay.h"
-#include "FXUtils/VASTDDLModule.h"
-#include "FXUtils/VASTModDelayModule.h"
+#include "FXUtils/VASTChorusLine.h"
 #include "VASTEffect.h"
 
 class CVASTChorus : public CVASTEffect
@@ -43,14 +41,11 @@ public:
 
 	//==============================================================================
 		
-	CModDelayModule m_ModDelayLeft;
-	CModDelayModule m_ModDelayCenter;
-	CModDelayModule m_ModDelayRight;
+	CVASTChorusLine m_ModDelayLeft;
+	CVASTChorusLine m_ModDelayCenter;
+	CVASTChorusLine m_ModDelayRight;
 
-	void updateModules(); // you could split this out into smaller functions
-
-	float m_fCrossMix;
-	float m_fHPF_Fc;
+	void updateModules();
 
 private:
 	void updateLFOFreq();

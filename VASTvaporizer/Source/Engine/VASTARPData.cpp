@@ -145,13 +145,15 @@ const VASTARPData::ArpPattern VASTARPData::mARPPattern[] = {
 };
 
 VASTARPData::VASTARPData() {	
+	arpSteps.reserve(C_MAX_ARP_STEPS); //the audio thread copies without allocating
 	initDefaultPattern(0);	
 }
 
 void VASTARPData::copyDataFrom(const VASTARPData &copyData) {
 	arpSteps = copyData.arpSteps;
 	arpStepNum = copyData.arpStepNum;
-	patternName = copyData.patternName;
+	if (patternName != copyData.patternName)
+		patternName = copyData.patternName;
 
 	m_dispActiveStep.store(copyData.m_dispActiveStep.load());
 	m_isDirty.store(true);
@@ -249,6 +251,7 @@ void VASTARPData::removeStep(int delpos) {
 void VASTARPData::arpChangeSteps(int steps) {
 	//const ScopedWriteLock myScopedLock(mReadWriteLock);
 
+	steps = jlimit(1, C_MAX_ARP_STEPS, steps);
 	int cursteps = getNumSteps();
 	if (steps < cursteps) {
 		//delete others		
@@ -299,15 +302,15 @@ void VASTARPData::setValueTreeState(ValueTree* tree) { //load
 
 	//points
 	arpSteps.clear();
-	arpStepNum = tree->getProperty("numSteps");
+	arpStepNum = jlimit(0, C_MAX_ARP_STEPS, (int) tree->getProperty("numSteps"));
 	for (int i = 0; i < arpStepNum; i++) {
 		ValueTree subtree = tree->getChildWithName(Identifier("arpStep" + String(i)));
 		vassert(subtree.isValid());
 		ArpStep step;
-		step.octave = subtree.getProperty("octave");
-		step.semitones = subtree.getProperty("semitones");
-		step.gate = subtree.getProperty("gate");
-		step.velocity = subtree.getProperty("velocity");
+		step.octave = jlimit(-10, 10, (int) subtree.getProperty("octave"));
+		step.semitones = jlimit(-127, 127, (int) subtree.getProperty("semitones"));
+		step.gate = jlimit(0, 4, (int) subtree.getProperty("gate"));
+		step.velocity = jlimit(0, 127, (int) subtree.getProperty("velocity"));
 		arpSteps.push_back(step); 
 	}
 

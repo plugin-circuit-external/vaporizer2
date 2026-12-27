@@ -5,11 +5,6 @@ VAST Dynamics Audio Software (TM)
 #pragma once
 
 #include "../VASTSettings.h"
-#include "../Filter/VASTCombFilter.h"
-#include "../Filter/VASTDelay.h"
-#include "../Filter/VASTDelayAPF.h"
-#include "../Filter/VASTLPFCombFilter.h"
-#include "../Filter/VASTOnePoleLPF.h"
 #include "../Filter/VASTBiQuadFilter.h"
 #include "VASTMultibandCompressor.h" //IIR Filter!
 

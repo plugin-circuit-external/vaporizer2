@@ -5,12 +5,8 @@ VAST Dynamics Audio Software (TM)
 #pragma once
 
 #include "VASTEnvelope.h"
-#include "Filter/VASTCombFilter.h" 
-#include "Filter/VASTDelay.h" 
 #include "Filter/VASTBiQuadFilter.h" 
-#include "Filter/VASTVAOnePoleFilter.h" 
-#include "Filter/VASTVAOnePoleFilterEx.h" 
-#include "Filter/VASTIIRFilter.h" 
+#include "Filter/VASTSallenKeyHighpass.h"
 #include "Filter/VASTVCFCombFilter.h"
 #include "Oversampler/VASTOversampler.h"
 #include "VASTEngineHeader.h"
@@ -42,12 +38,6 @@ public:
 
 	//==========================================================================================================================
 
-	//void calculateLPF(MYUINT iorder, double dCutoffFreq, double dQ);
-	//void calculateLPFCoeffs(CVASTBiQuad* lBiquadL, CVASTBiQuad* lBiquadR, double fCutoffFreq, double fQ);
-	//void calculateMassbergLPFCoeffs(double fCutoffFreq, double fQ);
-	//void setLFOMod(float lfoMod); // -1..1
-
-	//==========================================================================================================================
 	//QUAD FILTER ************************************************************
 	VASTQFilterCoefficients m_filterCoefficientMaker[3]; //0 filter A, 1 filter B, 2 filter C
 	
@@ -70,45 +60,7 @@ public:
 	int fbqi;	
 	//QUAD FILTER ************************************************************
 
-	/*
-	// LPF Reso
-	CVASTBiQuad m_LeftLPF_Order12;  // think about destroying instances when not needed?
-	CVASTBiQuad m_RightLPF_Order12;
-
-	//testing
-	// LPF Reso
-	CVASTBiQuad m_LeftLPF_Order34;  // think about destroying instances when not needed?
-	CVASTBiQuad m_RightLPF_Order34;
-
-	CVASTBiQuad m_LeftLPF_Order56;  // think about destroying instances when not needed?
-	CVASTBiQuad m_RightLPF_Order56;
-	*/
-
-	// HPF 
-	bool KorgThreeFiveHPFmkIIprepareForPlay();
-	void KorgThreeFiveHPFmkIIupdateFilters();
-	void KorgThreeFiveHPFmkIIdoFilter(double* pInputBuffer, double* pOutputBuffer);
-
-	CVAOnePoleFilter m_TFHPF_LHPF1;
-	CVAOnePoleFilter m_TFHPF_LHPF3;
-	CVAOnePoleFilter m_TFHPF_LLPF1;
-	CVAOnePoleFilter m_TFHPF_RHPF1;
-	CVAOnePoleFilter m_TFHPF_RHPF3;
-	CVAOnePoleFilter m_TFHPF_RLPF1;
-	double m_TFHPF_dFc;
-	double m_TFHPF_dK;
-	double m_TFHPF_dSaturation;
-	MYUINT m_TFHPF_uNonLinearProcessing;
-	// HPF
-
-	enum{ OFF, ON };
-	double alpha0; // our G value
-	enum{ LPF1, HPF1 }; // one short string for each
-
-	// soft switching
-	//void LPFReset();
-	void HPFReset();
-	//void VADLReset();
+	CVASTSallenKeyHighpass m_highpass;
 
 	void resetSmoothers();
 	bool m_bSmoothersTakeNextValue = false;
@@ -125,46 +77,11 @@ private:
 	MYUINT m_voiceNo = 0;
 	MYUINT m_filterNo = 0;
 
-	float mLPFCutoffFreqStored = 0; //to detect if changed
-	float mLPFQStored = 0;
-	float mHPFCutoffFreqStored = 0; //to detect if changed
-	float mHPFQStored = 0;
-	float mVADLCutoffFreqStored = 0; //to detect if changed
-
 	float m_attenuateFactor = 1.f;
 	bool m_useOversampling = true;
 
 	LinearSmoothedValue<float> m_fDrive_smoothed; //not per voice?
 	LinearSmoothedValue<float> m_fGain_smoothed; //not per voice?
-
-	/*
-	dsp::StateVariableFilter::Filter<float> m_dspStateVariableFilterL1;
-	dsp::StateVariableFilter::Filter<float> m_dspStateVariableFilterR1;
-	dsp::StateVariableFilter::Filter<float> m_dspStateVariableFilterL2;
-	dsp::StateVariableFilter::Filter<float> m_dspStateVariableFilterR2;
-	dsp::StateVariableFilter::Filter<float> m_dspStateVariableFilterL3;
-	dsp::StateVariableFilter::Filter<float> m_dspStateVariableFilterR3;
-	//dsp::ProcessorDuplicator<dsp::IIR::Filter<float>, dsp::IIR::Coefficients<float>> m_iir;
-	*/
-
-	//dsp::LadderFilter<float> m_ladderFilter2;
-
-	//std::unique_ptr<dsp::LadderFilter<dsp::SIMDRegister<float>>> m_ladderFilterSimd1;;
-	
-	/*
-	CVASTIIRFilter m_bqEndLowShelfL1;
-	CVASTIIRFilter m_bqEndLowShelfR1;
-	CVASTIIRFilter m_bqEndLowShelfL2;
-	CVASTIIRFilter m_bqEndLowShelfR2;
-
-	CVASTIIRFilter m_bqFilterL1;
-	CVASTIIRFilter m_bqFilterR1;
-	CVASTIIRFilter m_bqFilterL2;
-	CVASTIIRFilter m_bqFilterR2;
-	CVASTIIRFilter m_bqFilterL3;
-	CVASTIIRFilter m_bqFilterR3;
-	IIRCoefficients coeff; //Coefficient variable
-	*/
 
 	MYUINT m_paramType = 999;
 	String msType = "";

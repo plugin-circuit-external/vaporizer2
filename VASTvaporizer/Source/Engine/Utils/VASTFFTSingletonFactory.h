@@ -19,7 +19,7 @@ public:
 	VASTFFTSingletonFactory();
 	~VASTFFTSingletonFactory();
 
-	void performFFT(const juce::dsp::Complex<float>* input, juce::dsp::Complex<float>* output, bool inverse);
+	void performFFT(const juce::dsp::Complex<float>* input, juce::dsp::Complex<float>* output, bool inverse, bool whilePlaying); //whilePlaying: from the thread that has the engine
 
 #ifdef VAST_FFT_MUFFT
 	mufft_plan_1d* muplanInverse2048 = nullptr;
@@ -28,6 +28,7 @@ public:
 
 #ifdef VAST_FFT_FFTW3
 	juce::dsp::FFT m_fft{ static_cast<int>(log2(C_WAVE_TABLE_SIZE)) };
+	juce::dsp::FFT m_fftWhilePlaying{ static_cast<int>(log2(C_WAVE_TABLE_SIZE)) }; //has a lock inside, so the threads don't share one
 #endif
 
 private:

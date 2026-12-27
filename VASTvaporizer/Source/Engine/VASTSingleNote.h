@@ -60,6 +60,7 @@ public:
 	void init();
 
 	void prepareForPlay();
+	void silence(); //forgets the note at once
 	void updateVariables();
 
 	MYUINT getChannel() const;
@@ -94,7 +95,9 @@ public:
 
 	void samplerNewGrain(int delayedStart, float samplerGrainShape, float samplePositionRandomIncrement);
 	void samplerAddGrain(sGrainTable newGrain);
+	static constexpr int maxGrains = 512;
 	std::vector<sGrainTable> m_grainTable;
+	AudioSampleBuffer m_softFadeBuffer;
 	double m_samplePitchRatio = 0;
 	int m_grainSampleCount = 0;
 	int m_allSampleCount = 0;

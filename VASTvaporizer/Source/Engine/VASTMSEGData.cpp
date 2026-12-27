@@ -15,11 +15,18 @@ http://slideplayer.com/slide/6554987/
 //#include "../Engine/VASTEngineHeader.h"
 
 VASTMSEGData::VASTMSEGData() {
+	reserve();
 	initToADSR(0); //CHECK
 }
 
 VASTMSEGData::VASTMSEGData(const VASTMSEGData &copyData) { //copy constructor
+	reserve();
 	copyDataFrom(copyData);
+}
+
+void VASTMSEGData::reserve() { //room for everything that can come, so that the audio thread copies and changes without allocating
+	controlPoints.reserve(5 * C_MAX_STEPSEQ_STEPS > C_MAX_MSEG_POINTS ? 5 * C_MAX_STEPSEQ_STEPS : C_MAX_MSEG_POINTS + 1);
+	m_ss_bars.reserve(C_MAX_STEPSEQ_STEPS);
 }
 
 void VASTMSEGData::init() {	
@@ -61,7 +68,8 @@ void VASTMSEGData::copyDataFrom(const VASTMSEGData &copyData) {
 	memcpy(m_dispVoicePlaying, copyData.m_dispVoicePlaying, C_MAX_POLY * sizeof(bool));
 
 	env_mode = copyData.env_mode;
-	patternName = copyData.patternName;
+	if (patternName != copyData.patternName)
+		patternName = copyData.patternName;
 	invert = copyData.invert;
 	m_ss_bars = copyData.m_ss_bars;
 	m_ss_bars_num = copyData.m_ss_bars_num;
@@ -418,6 +426,7 @@ void VASTMSEGData::addPoint(ControlPoint point) { //needs calcADSR() afterwards
 }
 
 void VASTMSEGData::insertPoint(int newpos, ControlPoint point) { //needs calcADSR() afterwards
+	if (controlPoints.size() >= C_MAX_MSEG_POINTS) return;
     m_isDirty = true;
 	m_needsUIUpdate = true;
 
@@ -927,6 +936,7 @@ void VASTMSEGData::stepSeqChangeGlide(float glide) {
 }
 
 void VASTMSEGData::stepSeqChangeSteps(int steps, float glide, float gate) {
+	steps = jlimit(1, C_MAX_STEPSEQ_STEPS, steps);
 	//const ScopedWriteLock myScopedLock(mReadWriteLock);
 	int bsize = int(m_ss_bars.size());
 	if (steps < bsize) {
@@ -1282,9 +1292,9 @@ void VASTMSEGData::getValueTreeState(ValueTree* tree, UndoManager* undoManager, 
 		tree->setProperty("m_bSynch", m_bSynch, undoManager);
 		tree->setProperty("m_uTimeBeats", m_uTimeBeats.load(), undoManager);
 		tree->setProperty("m_fSustainLevelExternalSet", m_fSustainLevelExternalSet.load(), undoManager);
-		tree->setProperty("m_fAttackTimeExternalSet", m_fAttackTimeExternalSet.load(), undoManager);
-		tree->setProperty("m_fDecayTimeExternalSet", m_fDecayTimeExternalSet.load(), undoManager);
-		tree->setProperty("m_fReleaseTimeExternalSet", m_fReleaseTimeExternalSet.load(), undoManager);
+		tree->setProperty("m_fAttackTimeExternalSet", std::round(m_fAttackTimeExternalSet.load() * 1.0e6) / 1.0e6, undoManager);
+		tree->setProperty("m_fDecayTimeExternalSet", std::round(m_fDecayTimeExternalSet.load() * 1.0e6) / 1.0e6, undoManager);
+		tree->setProperty("m_fReleaseTimeExternalSet", std::round(m_fReleaseTimeExternalSet.load() * 1.0e6) / 1.0e6, undoManager);
 		tree->setProperty("m_fAttackSteps", m_fAttackSteps.load(), undoManager);
 		tree->setProperty("m_fDecaySteps", m_fDecaySteps.load(), undoManager);
 		tree->setProperty("m_fReleaseSteps", m_fReleaseSteps.load(), undoManager);
@@ -1320,26 +1330,31 @@ void VASTMSEGData::setValueTreeState(ValueTree* tree, bool isMseg, CVASTSettings
 	//const ScopedWriteLock myScopedLock(mReadWriteLock);
 	init();
 	patternName = tree->getProperty("patternName");
+	//a damaged state must not get further than here
+	auto number = [](const ValueTree& from, const char* id, double low, double high) {
+		const double value = from.getProperty(id);
+		return std::isfinite(value) ? jlimit(low, high, value) : low;
+	};
 
 	if (isMseg) {
 		env_mode = tree->getProperty("env_mode");
 		m_bSynch = tree->getProperty("m_bSynch");
 		m_uTimeBeats = tree->getProperty("m_uTimeBeats");
 
-		m_fAttackTimeExternalSet.store(tree->getProperty("m_fAttackTimeExternalSet"));
+		m_fAttackTimeExternalSet.store(number(*tree, "m_fAttackTimeExternalSet", 0.0, 1.0e7));
 		m_fAttackTime.store(m_fAttackTimeExternalSet.load());
-		m_fDecayTimeExternalSet.store(tree->getProperty("m_fDecayTimeExternalSet"));
+		m_fDecayTimeExternalSet.store(number(*tree, "m_fDecayTimeExternalSet", 0.0, 1.0e7));
 		m_fDecayTime.store(m_fDecayTimeExternalSet.load());
-		m_fReleaseTimeExternalSet.store(tree->getProperty("m_fReleaseTimeExternalSet"));
+		m_fReleaseTimeExternalSet.store(number(*tree, "m_fReleaseTimeExternalSet", 0.0, 1.0e7));
 		m_fReleaseTime.store(m_fReleaseTimeExternalSet.load());
 
-		m_fAttackSteps.store(tree->getProperty("m_fAttackSteps"));
-		m_fDecaySteps.store(tree->getProperty("m_fDecaySteps"));
-		m_fReleaseSteps.store(tree->getProperty("m_fReleaseSteps"));
+		m_fAttackSteps.store(number(*tree, "m_fAttackSteps", 0.0, 1.0e4));
+		m_fDecaySteps.store(number(*tree, "m_fDecaySteps", 0.0, 1.0e4));
+		m_fReleaseSteps.store(number(*tree, "m_fReleaseSteps", 0.0, 1.0e4));
 		
 		//points
 		controlPoints.clear();
-		int numControlPoints = tree->getProperty("numControlPoints");
+		int numControlPoints = jlimit(0, C_MAX_MSEG_POINTS, (int) tree->getProperty("numControlPoints"));
 		float sustainYVal = 0.f;
 		for (int i = 0; i < numControlPoints; i++) {
 			ValueTree subtree;
@@ -1350,10 +1365,9 @@ void VASTMSEGData::setValueTreeState(ValueTree* tree, bool isMseg, CVASTSettings
 			point.isSustain = subtree.getProperty("isSustain");
 			point.isLoopStart = subtree.getProperty("isLoopStart");
 			point.isMPELift = subtree.getProperty("isMPELift");
-			point.xVal = subtree.getProperty("xVal");
-			jassert(isnan(point.xVal) == false);
-			point.yVal = subtree.getProperty("yVal");
-			point.curvy = subtree.getProperty("curvy");
+			point.xVal = number(subtree, "xVal", i > 0 ? controlPoints.back().xVal : 0.0, 1.0);
+			point.yVal = number(subtree, "yVal", 0.0, 1.0);
+			point.curvy = number(subtree, "curvy", 0.0, 1.0);
 			point.curveStyle = subtree.getProperty("curveStyle");
 			controlPoints.push_back(point); //addPoint(point);
 
@@ -1361,11 +1375,11 @@ void VASTMSEGData::setValueTreeState(ValueTree* tree, bool isMseg, CVASTSettings
 		}
 
 		//Check old compatibility
-		if (numControlPoints < 2) {
+		if (numControlPoints < 2 || controlPoints.back().xVal <= 0.0) {
 			initToADR(m_msegNo);
 		}
 		if (tree->hasProperty("m_fSustainLevelExternalSet"))   //was added later – compatibility for old presets
-			m_fSustainLevelExternalSet = tree->getProperty("m_fSustainLevelExternalSet");
+			m_fSustainLevelExternalSet = number(*tree, "m_fSustainLevelExternalSet", 0.0, 1.0);
 		else
 			m_fSustainLevelExternalSet.store(sustainYVal);
 		m_fSustainLevel.store(m_fSustainLevelExternalSet.load());
@@ -1377,14 +1391,14 @@ void VASTMSEGData::setValueTreeState(ValueTree* tree, bool isMseg, CVASTSettings
 		}
 		else {
 			invert = tree->getProperty("invert");
-			m_ss_bars_num = tree->getProperty("numSteps");
+			m_ss_bars_num = jlimit(1, C_MAX_STEPSEQ_STEPS, (int) tree->getProperty("numSteps"));
 			m_ss_bars.clear();
 			for (int i = 0; i < m_ss_bars_num; i++) {
 				ValueTree subtree;
 				subtree = tree->getChildWithName(Identifier("stepSeqStep" + String(i)));
 				vassert(subtree.isValid());
 				float val = subtree.getProperty("barHeight").toString().getFloatValue(); //TODO safety for corrupted files
-				m_ss_bars.push_back(val);
+				m_ss_bars.push_back(std::isfinite(val) ? jlimit(0.f, 1.f, val) : 0.f);
 			}
 		}
 	}

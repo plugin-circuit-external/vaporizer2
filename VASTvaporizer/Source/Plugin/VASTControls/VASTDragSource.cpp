@@ -2,6 +2,7 @@
 VAST Dynamics
 */
 
+#include "../VASTUtils/VASTIcons.h"
 #include "../../Engine/VASTEngineHeader.h"
 #include "VASTDragSource.h"
 #include "../VASTAudioProcessorEditor.h"
@@ -24,9 +25,9 @@ VASTDragSource::VASTDragSource(int modSource, const juce::String &componentName,
 	ddImageButton.reset(new VASTImageButton(componentName));
 	addAndMakeVisible(ddImageButton.get());
 	ddImageButton->setImages(false, true, true,
-		ImageCache::getFromMemory(VASTHeaderComponent::dragdrop_png, VASTHeaderComponent::dragdrop_pngSize), 1.000f, Colour(0x451c6d2f),
-		ImageCache::getFromMemory(VASTHeaderComponent::dragdrop_over_png, VASTHeaderComponent::dragdrop_over_pngSize), 1.000f, Colour(0x00ff0000),
-		ImageCache::getFromMemory(VASTHeaderComponent::dragdrop_png, VASTHeaderComponent::dragdrop_pngSize), 1.000f, Colour(0x00000000));
+		VASTIcons::getImage(VASTIcons::dragdrop), 1.000f, Colour(0x451c6d2f),
+		VASTIcons::getImage(VASTIcons::dragdrop_over), 1.000f, Colour(0x00ff0000),
+		VASTIcons::getImage(VASTIcons::dragdrop), 1.000f, Colour(0x00000000));
 	
 	ddLabel.reset(new Label("new label", newtext));
 	addAndMakeVisible(ddLabel.get());
@@ -65,10 +66,10 @@ void VASTDragSource::lookAndFeelChanged() {
     if (c1 == m_bufferc1)
         return;
 	ddImageButton->setImages(false, true, true,
-		ImageCache::getFromMemory(VASTHeaderComponent::dragdrop_png, VASTHeaderComponent::dragdrop_pngSize), 1.000f, c1,
-		ImageCache::getFromMemory(VASTHeaderComponent::dragdrop_over_png, VASTHeaderComponent::dragdrop_over_pngSize), 1.000f,
+		VASTIcons::getImage(VASTIcons::dragdrop), 1.000f, c1,
+		VASTIcons::getImage(VASTIcons::dragdrop_over), 1.000f,
                              c1.contrasting(0.3f),
-		ImageCache::getFromMemory(VASTHeaderComponent::dragdrop_png, VASTHeaderComponent::dragdrop_pngSize), 1.000f, c1.contrasting(0.5f));
+		VASTIcons::getImage(VASTIcons::dragdrop), 1.000f, c1.contrasting(0.5f));
     m_bufferc1 = c1;
 }
 

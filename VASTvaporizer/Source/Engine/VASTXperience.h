@@ -9,7 +9,6 @@ VAST Dynamics Audio Software (TM)
 #include "VASTSettings.h"
 #include "VASTPoly.h"
 #include "FX/VASTEffect.h"
-#include "FX/FXUtils/VASTDDLModule.h"
 #include "VASTFXBus.h"
 #include "Filter/VASTBiQuadFilter.h"
 #include "VASTParamState.h"
@@ -68,18 +67,16 @@ public:
 	CVASTFXBus m_fxBus2;
 	CVASTFXBus m_fxBus3;
 
-	bool m_bOversampleBus1_changed = false;
-	bool m_bOversampleBus2_changed = false;
-	bool m_bOversampleBus3_changed = false;
+	std::atomic<bool> m_bOversampleBus1_changed = false;
+	std::atomic<bool> m_bOversampleBus2_changed = false;
+	std::atomic<bool> m_bOversampleBus3_changed = false;
 
 	float fOutRLast = 0;
 	float fOutLLast = 0;
 
-	bool audioProcessLock();
-	bool audioProcessUnlock();
-	std::atomic<bool> m_BlockProcessing = false;
-	std::atomic<bool> m_BlockProcessingIsBlockedSuccessfully = false;
-	bool getBlockProcessingIsBlockedSuccessfully();
+	bool needsStructuralChange() const;
+	void makeStructuralChanges();
+	void applyEdits();
 	bool getBlockProcessing();
 	bool nonThreadsafeIsBlockedProcessingInfo();
 
@@ -105,18 +102,17 @@ public:
 	float m_h_Left[1024];
 	float m_h_Right[1024];
 
+	void reset();
 	void beginSoftFade();
 	void endSoftFade();
 
-	std::atomic<bool> m_isPreparingForPlay = false;
-
 	// Audio & GL Audio Buffer
-	std::unique_ptr<VASTRingBuffer<GLfloat>> oscilloscopeRingBuffer;
+	std::unique_ptr<VASTRingBuffer<float>> oscilloscopeRingBuffer;
 	int getMidiBank();
 
 private:
 	std::atomic<int> m_midiBank = 0;
-	CriticalSection paramChangeLock;
+	Array<AudioProcessorParameterWithID*> m_parametersInOrder;
     std::atomic<bool> m_isInitDefaults = false;
 
 	JUCE_HEAVYWEIGHT_LEAK_DETECTOR(CVASTXperience)

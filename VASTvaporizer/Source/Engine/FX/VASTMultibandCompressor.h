@@ -48,10 +48,30 @@ public:
 
 
 private:
-	//functions
-	void compressorLB(AudioSampleBuffer &buffer, int m, modMatrixInputState& inputState, const int numSamples);// compressor functions
-	void compressorMB(AudioSampleBuffer &buffer, int m, modMatrixInputState& inputState, const int numSamples);// compressor functions
-	void compressorHB(AudioSampleBuffer &buffer, int m, modMatrixInputState& inputState, const int numSamples);// compressor functions
+	// One of the three frequency bands
+	struct Band {
+		std::atomic<float>** threshold_dB;
+		std::atomic<float>** ratio;
+		std::atomic<float>** attack_ms;
+		std::atomic<float>** release_ms;
+		std::atomic<float>** gain_dB;
+		int thresholdDestination, ratioDestination, gainDestination;
+		LinearSmoothedValue<float> threshold, ratioNow, gain;
+		float reduction_dB = 0.f; // what the band is turned down by now
+		float attack = 0.f, release = 0.f; // of the reduction, for each sample
+
+		void prepare(double sampleRate);
+		void beginBlock(double sampleRate);
+		float process(float level, CVASTSettings& settings, modMatrixInputState& inputState);
+	};
+
+	enum { low, middle, high };
+
+	// Two filters in a row at each edge, for each channel. Low: only [0]. High: only [0]. Middle: a highpass, then a lowpass
+	struct Edges {
+		CVASTIIRFilter low[2], middle[4], high[2];
+	};
+
 	void adjustLowband();
 	void adjustHighband();
 
@@ -76,37 +96,19 @@ private:
 	std::atomic<float>* m_fMBCompGainMB = nullptr;
 	std::atomic<float>* m_fMBCompGainHB = nullptr;
 	
-	LinearSmoothedValue<float> m_fMBCompThresholdLB_smoothed;
-	LinearSmoothedValue<float> m_fMBCompThresholdHB_smoothed;
-	LinearSmoothedValue<float> m_fMBCompThresholdMB_smoothed;
-	LinearSmoothedValue<float> m_fMBCompRatioLB_smoothed;
-	LinearSmoothedValue<float> m_fMBCompRatioHB_smoothed;
-	LinearSmoothedValue<float> m_fMBCompRatioMB_smoothed;
-	LinearSmoothedValue<float> m_fMBCompGainLB_smoothed;
-	LinearSmoothedValue<float> m_fMBCompGainHB_smoothed;
-	LinearSmoothedValue<float> m_fMBCompGainMB_smoothed;
 	LinearSmoothedValue<float> m_fMBCompFcLow_smoothed;
 	LinearSmoothedValue<float> m_fMBCompFcHigh_smoothed;
 	
-	//filters
-	CVASTIIRFilter lowPassL1, lowPassL2, lowPassR1, lowPassR2; //Filters for low band
-	CVASTIIRFilter lowBandPassL1, lowBandPassL2, lowBandPassR1, lowBandPassR2; //Filters for low band pass
-	CVASTIIRFilter highBandPassL1, highBandPassL2, highBandPassR1, highBandPassR2; //Filters for high band pass
-	CVASTIIRFilter highPassL1, highPassL2, highPassR1, highPassR2; //Filters for high pass
+	Edges m_edges[2];
+	Band m_bands[3] = {
+		{ &m_fMBCompThresholdLB, &m_fMBCompRatioLB, &m_fMBCompAttackLB, &m_fMBCompReleaseLB, &m_fMBCompGainLB,
+			MODMATDEST::CompressorThresholdLowBand, MODMATDEST::CompressorRatioLowBand, MODMATDEST::CompressorLowGain },
+		{ &m_fMBCompThresholdMB, &m_fMBCompRatioMB, &m_fMBCompAttackMB, &m_fMBCompReleaseMB, &m_fMBCompGainMB,
+			MODMATDEST::CompressorThresholdMidBand, MODMATDEST::CompressorRatioMidBand, MODMATDEST::CompressorMidGain },
+		{ &m_fMBCompThresholdHB, &m_fMBCompRatioHB, &m_fMBCompAttackHB, &m_fMBCompReleaseHB, &m_fMBCompGainHB,
+			MODMATDEST::CompressorThresholdHighBand, MODMATDEST::CompressorRatioHighBand, MODMATDEST::CompressorHighGain },
+	};
 
-	IIRCoefficients coeff; //Coefficient variable
-
-	HeapBlock <float> x_g_lf, x_l_lf, y_g_lf, y_l_lf, c_lf;// input, output, control
-	HeapBlock <float> x_g_mf, x_l_mf, y_g_mf, y_l_mf, c_mf;// input, output, control
-	HeapBlock <float> x_g_hf, x_l_hf, y_g_hf, y_l_hf, c_hf;// input, output, control
-
-	//compressor parameters for each frequency band
-	float m_yL_prevLB, m_yL_prevMB, m_yL_prevHB;
-
-	float LCF;
-	float HCF;
-
-	int m_iNumChannels = 2;
 	CVASTSettings* m_Set;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (CVASTMultibandCompressor)

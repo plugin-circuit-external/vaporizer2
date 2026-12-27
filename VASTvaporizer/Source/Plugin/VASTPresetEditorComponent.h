@@ -66,8 +66,6 @@ public:
     void sliderValueChanged (juce::Slider* sliderThatWasMoved) override;
 
     // Binary resources:
-    static const char* settings_png;
-    static const int settings_pngSize;
     static const char* arrow_right_corner_svg;
     static const int arrow_right_corner_svgSize;
 

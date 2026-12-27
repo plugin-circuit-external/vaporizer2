@@ -84,7 +84,6 @@ private:
     int mi_update_delay = 0;
     
 	bool resizeCalledFromConstructor = false;
-	void showNewerVersionPopup();
 
 #if !defined JUCE_LINUX
 	VASTComponentBoundsConstrainer m_componentBoundsConstrainer = { this };

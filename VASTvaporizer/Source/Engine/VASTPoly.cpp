@@ -25,6 +25,7 @@ CVASTPoly::CVASTPoly(CVASTSettings& set, VASTAudioProcessor* processor) :
 	m_global_LFO_Osc{ {set, nullptr}, {set, nullptr}, {set, nullptr}, {set, nullptr}, {set, nullptr} },
 	m_OscBank{ {&set, processor, 0}, {&set, processor, 1}, {&set, processor, 2}, {&set, processor, 3} }
 {
+	m_midiWork.ensureSize(65536);
 	//qfilter  init only once due to memory allocation
 	m_QFilter.initQuadFilter(m_Set);
 }
@@ -139,10 +140,15 @@ void CVASTPoly::prepareForPlay() {
 	}
 	for (int i = 0; i < m_Set->m_uMaxPoly; i++) { //check if things duplicated here
 		if (m_singleNote[i] != nullptr) { //can happen when thread is updating
+			m_singleNote[i]->silence();
 			m_singleNote[i]->prepareForPlay();
 		}
 	}
 	
+	m_ARP_currentARPNoteValues.clear(); //the voices are silent already
+	m_ARP_currentNote = 0;
+	for (auto& lfo : m_global_LFO_Osc)
+		lfo.forgetNote();
 	initArp();
 	m_ppq_playing = false;
 	
@@ -169,6 +175,7 @@ void CVASTPoly::prepareForPlay() {
 
 	//Synthesiser
 	m_OscillatorSynthesizer.initValues(); //CHECK TS
+	m_OscillatorSynthesizer.prepareForPlay(m_Set->m_nExpectedSamplesPerBlock);
 	m_OscillatorSynthesizer.setCurrentPlaybackSampleRate(m_Set->m_nSampleRate);
 
 	updateVariables();
@@ -243,6 +250,7 @@ int CVASTPoly::getOldestNotePlayed() const { //-1 if none playing
 }
 
 void CVASTPoly::stopAllNotes(bool allowTailOff) {
+	m_OscillatorSynthesizer.releaseAllKeys();
 	for (int i = 0; i < m_Set->m_uMaxPoly; i++) {
         if (m_singleNote[i]!=nullptr) //can happen when thread is updating
             m_singleNote[i]->stopNote(0, allowTailOff);
@@ -427,7 +435,7 @@ void CVASTPoly::updateLFO(int lfono) {
 			}
 			else {
 				m_global_LFO_Osc[3].updateMainVariables(m_Set->m_nSampleRate, static_cast<int>(*m_Set->m_State->m_uLFOWave_LFO4), 1, 0, 0, 0);
-				m_global_LFO_Osc[3].startLFOFrequency(1000.f / l_fIntervalTime, 2); //lfono 2
+				m_global_LFO_Osc[3].startLFOFrequency(1000.f / l_fIntervalTime, 3); //lfono 3
 			}
 		}
 		else {
@@ -468,7 +476,7 @@ void CVASTPoly::updateLFO(int lfono) {
 				for (int i = 0; i < m_Set->m_uMaxPoly; i++) {
 					if (m_singleNote[i] != nullptr) { //can happen when thread is updating
 						m_singleNote[i]->m_LFO_Osc[4].updateMainVariables(m_Set->m_nSampleRate, static_cast<int>(*m_Set->m_State->m_uLFOWave_LFO5), 1, 0, 0, 0);
-						m_singleNote[i]->m_LFO_Osc[4].startLFOFrequency(*m_Set->m_State->m_fLFOFreq_LFO5, 2); //lfono 4
+						m_singleNote[i]->m_LFO_Osc[4].startLFOFrequency(*m_Set->m_State->m_fLFOFreq_LFO5, 4); //lfono 4
 					}
 				}
 			}
@@ -553,8 +561,8 @@ void CVASTPoly::resynchLFO() {
 	}
 	else { //freerunning - retrigger when last note older than 1s?
 		int voiceNo = getLastNotePlayed(); // make parameter oldest or newest		
-		CVASTSingleNote* note = m_singleNote[voiceNo];
 		if (voiceNo >= 0) {
+			CVASTSingleNote* note = m_singleNote[voiceNo];
 			if (note->isKeyDown() == false) {
 				struct timeval tp;
 				m_Set->_gettimeofday(&tp);
@@ -573,8 +581,8 @@ void CVASTPoly::resynchLFO() {
 	}
 	else { //freerunning - retrigger when last note older than 1s?
 		int voiceNo = getLastNotePlayed(); // make parameter oldest or newest		
-		CVASTSingleNote* note = m_singleNote[voiceNo];
 		if (voiceNo >= 0) {
+			CVASTSingleNote* note = m_singleNote[voiceNo];
 			if (note->isKeyDown() == false) {
 				struct timeval tp;
 				m_Set->_gettimeofday(&tp);
@@ -633,15 +641,15 @@ void CVASTPoly::doArp(sRoutingBuffers& routingBuffers, MidiBuffer& midiMessages)
 			m_ARP_time = stepDuration; //ARP time can only increase value!
 	}
 
+	stepDuration = jmax(1.0, stepDuration); //0 would never end below
+
 	int lChannelForARP = 1;
 	if (getSynthesizer()->m_MPEMasterChannel == lChannelForARP)
 		lChannelForARP++;
 
 	int samplePos = 0;
-	MidiBuffer mb;
+	MidiBuffer& mb = m_midiWork;
 	mb.clear();
-
-	Array<int> l_noteOffNotes;
     
     auto midiIterator = midiMessages.findNextSamplePosition (samplePos);
     std::for_each (midiIterator,
@@ -655,9 +663,10 @@ void CVASTPoly::doArp(sRoutingBuffers& routingBuffers, MidiBuffer& midiMessages)
                 mb.addEvent(metadata.getMessage(), 0);
             
             m_ARP_midiInNotes.removeValue(metadata.getMessage().getNoteNumber());
-            l_noteOffNotes.add(metadata.getMessage().getNoteNumber());
         }
         else {
+            if (metadata.getMessage().isAllNotesOff() || metadata.getMessage().isAllSoundOff())
+                m_ARP_midiInNotes.clear();
             mb.addEvent(metadata.getMessage(), samplePos);
         }
     });
@@ -746,7 +755,7 @@ void CVASTPoly::doArp(sRoutingBuffers& routingBuffers, MidiBuffer& midiMessages)
 				}
 				else {
 					if (m_ARP_currentNote >= m_ARP_midiInNotes.size())
-						m_ARP_currentNote--;
+						m_ARP_currentNote = m_ARP_midiInNotes.size() - 1; //more than one can be gone
 				}
 				m_ARP_currentARPNoteValues.add(m_ARP_midiInNotes[m_ARP_currentNote]);
 			}
@@ -757,7 +766,7 @@ void CVASTPoly::doArp(sRoutingBuffers& routingBuffers, MidiBuffer& midiMessages)
 				}
 				else {
 					if (m_ARP_currentNote >= m_ARP_midiInNotes.size())
-						m_ARP_currentNote--;
+						m_ARP_currentNote = m_ARP_midiInNotes.size() - 1; //more than one can be gone
 				}
 				m_ARP_currentARPNoteValues.add(m_ARP_midiInNotes[m_ARP_currentNote]);
 			}
@@ -772,7 +781,7 @@ void CVASTPoly::doArp(sRoutingBuffers& routingBuffers, MidiBuffer& midiMessages)
 				}
 				else {
 					if (m_ARP_currentNote >= m_ARP_midiInNotes.size())
-						m_ARP_currentNote--;
+						m_ARP_currentNote = m_ARP_midiInNotes.size() - 1; //more than one can be gone
 				}
 				m_ARP_currentARPNoteValues.add(m_ARP_midiInNotes[m_ARP_currentNote]);
 			}
@@ -894,7 +903,8 @@ void CVASTPoly::processAudioBuffer(sRoutingBuffers& routingBuffers, MidiBuffer& 
 	//Check ARP
 	
     if (m_keyboardHoldMode) { //delete noteOff events
-        MidiBuffer newBuffer;
+        MidiBuffer& newBuffer = m_midiWork;
+        newBuffer.clear();
         int samplePos = 0;
         auto midiIterator = midiMessages.findNextSamplePosition (samplePos);
         std::for_each (midiIterator,
@@ -918,7 +928,10 @@ void CVASTPoly::processAudioBuffer(sRoutingBuffers& routingBuffers, MidiBuffer& 
         std::for_each (midiIterator,
                        midiMessages.cend(),
                        [&] (const MidiMessageMetadata& metadata) {
-            if (metadata.getMessage().isNoteOn()) {
+            const auto message = metadata.getMessage();
+            if (message.isNoteOff()) //the original keeps every note that was ever played
+                m_ARP_currentARPNoteValues.removeValue(message.getNoteNumber());
+            if (message.isNoteOn()) {
                 m_ARP_currentARPNoteValues.add(metadata.getMessage().getNoteNumber());
             }
         });

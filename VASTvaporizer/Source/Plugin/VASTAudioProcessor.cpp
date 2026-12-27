@@ -4,9 +4,11 @@ VAST Dynamics Audio Software (TM)
 
 #include "../Engine/VASTEngineHeader.h"
 #include "VASTAudioProcessor.h"
+#if ! VAST_HEADLESS
 #include "VASTAudioProcessorEditor.h"
-#include "../Engine/VASTSampler.h"
 #include "VASTOscillatorComponent.h"
+#endif
+#include "../Engine/VASTSampler.h"
 #include "../Engine/VASTXperience.h"
 //#include "Utils/VASTSynthfunctions.h"
 #include <math.h>       /* modf */
@@ -15,13 +17,13 @@ VAST Dynamics Audio Software (TM)
 #include <string>
 #include <time.h>       /* time */
 #include "assert.h"
-#include <thread>
-#include <signal.h> 
+#if ! VAST_HEADLESS
 #include "VASTUtils/VASTLookAndFeel.h"
 #include "VASTUtils/VASTLookAndFeelThemeDefault.h"
 #include "VASTUtils/VASTLookAndFeelThemeIce.h"
 #include "VASTUtils/VASTLookAndFeelThemeTech.h"
 #include "VASTUtils/VASTLookAndFeelThemeDark.h"
+#endif
 #include "../Engine/Utils/VASTFFTSingletonFactory.h"
 #include "VASTPreset/VASTPresetData.h"
 
@@ -31,9 +33,68 @@ using namespace std;
 using namespace BinaryData;
 
 #define MAX_PARAMS 512
-#define S_KEY_UITEXTS "sjkdfhskjdfhkjsdfkhsdfkjs4" //this is not the license encryption key
 
 thread_local bool VASTAudioProcessor::m_threadLocalIsAudioThread = false;
+
+//==============================================================================
+void VASTParameterRelay::parameterChanged(const String&, float newValue) {
+#if VAST_HEADLESS
+	if (!processor.m_gate.isMine()) {
+		value.store(newValue, std::memory_order_relaxed);
+		pending.store(true, std::memory_order_release);
+		processor.m_parametersPending.store(true, std::memory_order_release);
+		return;
+	}
+#endif
+	//who holds the gate changes the engine at once, and so does the editor, whose processor never plays
+	listener.parameterChanged(paramID, newValue);
+}
+
+VASTEngineScope::VASTEngineScope(VASTAudioProcessor& p) : processor(p) {
+	processor.m_gate.enter();
+	if (processor.m_gate.isOutermost())
+		processor.applyPendingParameters();
+}
+
+VASTEngineScope::~VASTEngineScope() {
+	processor.m_gate.leave();
+}
+
+VASTEngineLoadScope::VASTEngineLoadScope(VASTAudioProcessor& p) :
+	callbackLock(p.getCallbackLock()), scope(p), processor(p), wasLoading(p.m_isLoading) {
+	processor.m_isLoading = true;
+}
+
+VASTEngineLoadScope::~VASTEngineLoadScope() {
+	processor.m_isLoading = wasLoading;
+}
+
+void VASTAudioProcessor::applyPendingParameters() {
+	if (m_parametersPending.exchange(false, std::memory_order_acquire))
+		for (auto* relay : m_parameterRelays)
+			relay->apply();
+}
+
+bool VASTAudioProcessor::needsMainThread() {
+	return m_requestedProgram.load() >= 0 || m_learnedController.load() >= 0 || m_oldWavetablesPending.load() || m_pVASTXperience.needsStructuralChange();
+}
+
+void VASTAudioProcessor::runMainThread() {
+	if (m_oldWavetablesPending.exchange(false))
+		for (auto& bank : m_pVASTXperience.m_Poly.m_OscBank)
+			bank.freeUnusedWavetables();
+	if (const int program = m_requestedProgram.exchange(-1); program >= 0) {
+		const int presetindex = m_presetData.bankProgramGetPresetIndex(m_pVASTXperience.getMidiBank(), program);
+		if (presetindex >= 0)
+			setCurrentProgram(presetindex);
+	}
+	if (const int controller = m_learnedController.exchange(-1); controller >= 0 && m_iNowLearningMidiParameter >= 0)
+		midiParameterLearned(controller);
+	if (m_pVASTXperience.needsStructuralChange()) {
+		const VASTEngineLoadScope scope(*this);
+		m_pVASTXperience.makeStructuralChanges();
+	}
+}
 
 //==============================================================================
 VASTAudioProcessor::VASTAudioProcessor() :
@@ -62,15 +123,20 @@ VASTAudioProcessor::VASTAudioProcessor() :
 	juce::Logger::setCurrentLogger(this);
 #endif
 	VDBG("Start AudioProcesor constructor.");
+	const VASTEngineScope scope(*this);
 	m_initCompleted.store(false);
-    m_bAudioThreadCurrentlyRunning.store(false);
-    m_wasBypassed.store(false);
+	m_missedMidi.ensureSize(65536);
+	m_midiWithMissed.ensureSize(65536);
 
+#if ! VAST_HEADLESS
 	initLookAndFeels();
+#endif
 
+#if ! VAST_WCLAP
 	//crash handler
     SystemStats::CrashHandlerFunction crashHandlerFunction = (SystemStats::CrashHandlerFunction)&VASTAudioProcessor::crashHandler;
 	SystemStats::setApplicationCrashHandler(crashHandlerFunction);
+#endif
     
 	m_pVASTXperience.m_nSampleRate = 44100; //at this stage getSampleRate() does not work yet
 
@@ -93,13 +159,11 @@ VASTAudioProcessor::VASTAudioProcessor() :
 
 	bIsInErrorState.store(false);
 	iErrorState.store(vastErrorState::noError);
-	m_iNumPassTreeThreads = 0;
-
 	initSettings();
 
 	readLicense();
 
-	m_presetData.reloadPresetArray(false); //has to be done after load F01
+	m_presetData.reloadPresetArray(); //has to be done after load F01
  	
 	m_parameterState.undoManager->clearUndoHistory();
 	m_parameterState.undoManager->beginNewTransaction();
@@ -113,18 +177,19 @@ VASTAudioProcessor::VASTAudioProcessor() :
 
 VASTAudioProcessor::~VASTAudioProcessor()
 {
+#if ! VAST_HEADLESS
 	AudioProcessorEditor* editor = getActiveEditor();
 	if (editor)
 	{
 		MessageManager::getInstance()->callFunctionOnMessageThread(
 			deleteComponent, editor);
 	}
+#endif
 
 #ifdef VASTLOG
 	Logger::setCurrentLogger(nullptr);
 #endif
 
-	m_bAudioThreadStarted.store(false);
 /*
 #if defined(_DEBUG) && defined JUCE_WINDOWS
 	_CrtDumpMemoryLeaks();
@@ -132,6 +197,7 @@ VASTAudioProcessor::~VASTAudioProcessor()
 */
 }
 
+#if ! VAST_HEADLESS
 void* VASTAudioProcessor::deleteComponent(void* userData)
 {
 	Component* comp = static_cast<Component*>(userData);
@@ -139,6 +205,7 @@ void* VASTAudioProcessor::deleteComponent(void* userData)
 	delete top;
 	return 0;
 }
+#endif
 
 //==============================================================================
 const String VASTAudioProcessor::getName() const
@@ -345,6 +412,7 @@ double VASTAudioProcessor::getTailLengthSeconds() const
 
 void VASTAudioProcessor::initializeToDefaults() {
 	VDBG("Init to defaults");
+	const VASTEngineLoadScope scope(*this);
 	clearErrorState();
 	m_pVASTXperience.m_Set.m_bBeforeV22CompatibilityMode = false;
 
@@ -373,10 +441,7 @@ void VASTAudioProcessor::initializeToDefaults() {
 			wavetable->setWaveTableName(TRANS("Basic Saw"));
 			wavetable->setNaiveTableFast(0, true, getWTmode());
 		}
-		if (m_bAudioThreadCurrentlyRunning)
-			m_pVASTXperience.m_Poly.m_OscBank[bank].setWavetableSoftFade(wavetable);		
-		else 
-			m_pVASTXperience.m_Poly.m_OscBank[bank].setWavetable(wavetable);
+		m_pVASTXperience.m_Poly.m_OscBank[bank].setWavetable(wavetable);
 	}
 	
 	//WAV File
@@ -544,20 +609,7 @@ void VASTAudioProcessor::setCurrentProgram(int index)
 	//if (index != 0) //initpatch shall always be used
 		//if (m_presetData.getCurPatchData().presetarrayindex == index) return;
 
-	if ((Time::getMillisecondCounter() - m_tSetChunkCalled) < 400) {  // see http://www.juce.com/forum/topic/problems-recalling-plugin-state-versus-current-preset
-		return;
-	}
-
-	m_pVASTXperience.m_nSampleRate = getSampleRate();
-    
-    if (m_bAudioThreadStarted)
-        registerLoadPreset(index);
-    else
-        loadPreset(index);  // index maps to array sequence
-}
-
-void VASTAudioProcessor::registerLoadPreset(int index) {
-    m_presetToLoad = index;
+	loadPreset(index);  // index maps to array sequence
 }
 
 const String VASTAudioProcessor::getProgramName(int index)
@@ -613,183 +665,153 @@ void VASTAudioProcessor::prepareToPlay(double sampleRate, int expectedSamplesPer
 	if ((sampleRate == 0) || (expectedSamplesPerBlock == 0)) return;
 
 	VDBG("Audio processor Prepare to play called!");
+	const VASTEngineLoadScope scope(*this);
+	m_missedMidi.clear();
 	m_pVASTXperience.m_iFadeInSamples.store(m_pVASTXperience.m_iMaxFadeSamples);
-
-	//bool b_wasLocked = m_pVASTXperience.getBlockProcessing();
-
-	int waitstate = 0;
-	if ((m_bAudioThreadStarted) && (!m_wasBypassed)) {
-		while (m_pVASTXperience.getBlockProcessing()) {
-			std::this_thread::sleep_for(std::chrono::milliseconds(50));
-			waitstate += 50;
-			if (waitstate > 5000) {
-				setErrorState(vastErrorState::errorState18_prepareToPlayFailed);
-				return; //end after 5s waiting time
-			}
-		}
-	}
-
-	//if (!b_wasLocked) 
-	if (!m_pVASTXperience.audioProcessLock()) {
-		setErrorState(vastErrorState::errorState18_prepareToPlayFailed);
-	}
 	m_pVASTXperience.prepareForPlay(sampleRate, expectedSamplesPerBlock);
-	//if (!b_wasLocked) 
-	if (!m_pVASTXperience.audioProcessUnlock()) {
-		setErrorState(vastErrorState::errorState18_prepareToPlayFailed);
-	}
+	m_meterSource.resize(2, 8);
 
 	// Use this method as the place to do any pre-playback
 	// initialisation that you need..
 }
 
+void VASTAudioProcessor::reset()
+{
+	if (m_pVASTXperience.m_Set.m_nExpectedSamplesPerBlock <= 0) return; //never prepared
+	if (!m_gate.tryEnter()) { //the main thread changes the engine
+		m_resetPending = true;
+		return;
+	}
+	m_threadLocalIsAudioThread = true;
+	m_resetPending = false;
+	m_missedMidi.clear();
+	m_missedTooMuch = false;
+	m_pVASTXperience.m_iFadeOutSamples = 0;
+	m_pVASTXperience.reset();
+	m_threadLocalIsAudioThread = false;
+	m_gate.leave();
+}
+
 void VASTAudioProcessor::releaseResources()
 {
 	// When playback stops, you can use this as an opportunity to free up any
-	VDBG("VASTAudioProcessor:Releaseresources()");
-	if (!m_bAudioThreadStarted)
-		return;
-	if (!m_pVASTXperience.audioProcessLock()) {
-		vassertfalse;
-		return; //some other task has already blocked it
-	}
-	bool done = false;
-	int counter = 0;
-	while (!done) {
-		if ((counter<30) && (m_bAudioThreadCurrentlyRunning.load() && (!m_pVASTXperience.getBlockProcessingIsBlockedSuccessfully()))) {
-			VDBG("VASTAudioProcessor:Releaseresources() - sleep");
-			Thread::sleep(100);
-			counter++;
-			continue;
-		}
-		if (counter == 30) {
-			vassertfalse;
-			return; //dont unlock what is not locked
-		}
-        if (counter<30) {
-			m_pVASTXperience.m_Poly.releaseResources();
-			if (!m_pVASTXperience.audioProcessUnlock()) {
-				vassertfalse;
-			}
-        }
-		done = true;
-	}
-	//m_pVASTXperience.m_Set.m_RoutingBuffers.resize(0, false); //free memory! -> no, heap corruption!
-	//Check this
+	const VASTEngineLoadScope scope(*this);
+	m_pVASTXperience.m_Poly.releaseResources();
 }
 
 void VASTAudioProcessor::processBlockBypassed(AudioBuffer<float>& buffer,
 	MidiBuffer& midiMessages) {
-	VASTAudioProcessor::m_threadLocalIsAudioThread = true;
-
 	midiMessages.clear();
-	if (!m_wasBypassed)
-		m_pVASTXperience.m_Poly.stopAllNotes(false);
-	m_wasBypassed = true;
+	buffer.clear();
+	if (!m_gate.tryEnter())
+		return;
+	m_pVASTXperience.m_Poly.stopAllNotes(false);
+	m_gate.leave();
+}
 
-	m_presetData.swapPresetArraysIfNeeded();
-
-    if (m_presetToLoad >= 0)
-        loadPreset(m_presetToLoad);
-    
-	for (int bank = 0; bank < 4; bank++)
-		m_pVASTXperience.m_Poly.m_OscBank[bank].m_bWavetableSoftfadeStillRendered.store(false);
-	m_pVASTXperience.beginSoftFade(); //CHECKTS
-	m_pVASTXperience.endSoftFade(); //CHECKTS
-    
-    if (m_presetToLoad >= 0)
-        loadPreset(m_presetToLoad);
-	//VASTAudioProcessor::m_threadLocalIsAudioThread = false; //keep flag?
+void VASTAudioProcessor::keepMidi(const MidiBuffer& midiMessages) {
+	if (m_missedMidi.data.size() + midiMessages.data.size() > 60000) {
+		m_missedMidi.clear();
+		m_missedTooMuch = true; //a note-off could be among what is lost
+		return;
+	}
+	for (const auto message : midiMessages)
+		m_missedMidi.addEvent(message.data, message.numBytes, 0);
 }
 
 void VASTAudioProcessor::processBlock(AudioSampleBuffer& buffer, MidiBuffer& midiMessages)
 {
-	VASTAudioProcessor::m_threadLocalIsAudioThread = true;
-	if (isSuspended())
+	if (isSuspended() || !m_gate.tryEnter()) { //the main thread changes the engine
+		keepMidi(midiMessages);
+		midiMessages.clear();
+		buffer.clear();
 		return;
-	m_bAudioThreadStarted.store(true);
-	m_bAudioThreadCurrentlyRunning.store(true);
-
-	if (m_wasBypassed) {
-		prepareToPlay(getSampleRate(), getBlockSize()); //this takes long and does somthing with cubase
-		m_wasBypassed = false;
 	}
-
-	m_presetData.swapPresetArraysIfNeeded();
-    
-    if (m_presetToLoad >= 0)
-        loadPreset(m_presetToLoad);
-
-	//if (buffer.getNumChannels() != 2) return;
-    
-	for (int i = getTotalNumInputChannels(); i < getTotalNumOutputChannels(); ++i)
-		buffer.clear(i, 0, buffer.getNumSamples());
-    
-	m_midiKeyboardState.processNextMidiBuffer(midiMessages, 0, buffer.getNumSamples(), true);
-    
-	//do synth
-     
-    // send MIDI clock
-    AudioPlayHead::PositionInfo positionDefault{};
-    Optional<AudioPlayHead::PositionInfo> positionInfo = *getPlayHead()->getPosition();
-     
-	m_pVASTXperience.processAudioBuffer(buffer, midiMessages, getTotalNumOutputChannels(),
-        positionInfo.orFallback(positionDefault).getIsPlaying(),
-        positionInfo.orFallback(positionDefault).getPpqPosition().orFallback(0.0),
-        positionInfo.orFallback(positionDefault).getIsLooping(),
-        positionInfo.orFallback(positionDefault).getPpqPositionOfLastBarStart().orFallback(0.0),
-        positionInfo.orFallback(positionDefault).getBpm().orFallback(0.0));
-    
-	//VU meter
-	m_meterSource.measureBlock(buffer);
-
-	//OpenGL Oscilloscope
-	m_pVASTXperience.oscilloscopeRingBuffer->writeSamples(buffer, 0, buffer.getNumSamples());
-
-	//check for click 	
-	
-	//if (buffer.getMagnitude(0, buffer.getNumSamples()) > 10.f) {
-	//	dumpBuffers();
-	//}
+	VASTAudioProcessor::m_threadLocalIsAudioThread = true;
+	applyPendingParameters();
+	if (m_resetPending.exchange(false)) {
+		m_missedMidi.clear();
+		m_missedTooMuch = false;
+		m_pVASTXperience.reset();
+	}
+	if (m_missedTooMuch) {
+		m_missedTooMuch = false;
+		m_pVASTXperience.m_Poly.getSynthesizer()->allNotesOff(0, false);
+	}
+	if (!m_missedMidi.isEmpty()) {
+		m_midiWithMissed.clear();
+		m_midiWithMissed.addEvents(m_missedMidi, 0, -1, 0);
+		m_midiWithMissed.addEvents(midiMessages, 0, -1, 0);
+		m_missedMidi.clear();
+		playBlock(buffer, m_midiWithMissed);
+	}
+	else
+		playBlock(buffer, midiMessages);
 
 	//clear midi after processing (-->midi keyboard & arp generate some that shall not be passed through)
 	midiMessages.clear();
+	VASTAudioProcessor::m_threadLocalIsAudioThread = false;
+	m_gate.leave();
+}
 
-	//check license
-#ifdef VASTCOMMERCIAL
-	if (isLicensed() == false) {
-		if ((m_sLicenseInformation.m_bExpired) || (m_fTrialSeconds > MAX_TRIAL_SECONDS)) {
-			m_sLicenseInformation.m_bExpired = true;
-			buffer.clear();
-		}
-		else {
-			m_fTrialSeconds += buffer.getNumSamples() / getSampleRate();
-		}
+void VASTAudioProcessor::playBlock(AudioSampleBuffer& buffer, MidiBuffer& midiMessages)
+{
+	for (int i = getTotalNumInputChannels(); i < getTotalNumOutputChannels(); ++i)
+		buffer.clear(i, 0, buffer.getNumSamples());
+
+	//the notes of the keyboard in the editor arrive as MIDI
+
+	AudioPlayHead::PositionInfo position{};
+	if (auto* playHead = getPlayHead())
+		if (const auto info = playHead->getPosition())
+			position = *info;
+
+	m_pVASTXperience.processAudioBuffer(buffer, midiMessages, getTotalNumOutputChannels(),
+		position.getIsPlaying(),
+		position.getPpqPosition().orFallback(0.0),
+		position.getIsLooping(),
+		position.getPpqPositionOfLastBarStart().orFallback(0.0),
+		position.getBpm().orFallback(0.0));
+
+	//a voice can hold a replaced wavetable for as long as it sounds: look once a second
+	m_samplesSinceCleaning += buffer.getNumSamples();
+	if (m_samplesSinceCleaning > getSampleRate()) {
+		m_samplesSinceCleaning = 0;
+		for (auto& bank : m_pVASTXperience.m_Poly.m_OscBank)
+			if (bank.m_numKept.load() > 1) m_oldWavetablesPending.store(true);
 	}
-#endif
-    
-	m_bAudioThreadCurrentlyRunning.store(false); //CHECK
-	//VASTAudioProcessor::m_threadLocalIsAudioThread = false; //keep flag?
+
+	//VU meter
+	auto& clock = m_pVASTXperience.m_Set.m_playedSeconds;
+	m_meterSource.measureBlock(buffer, juce::int64(clock * 1000.0));
+	clock += buffer.getNumSamples() / getSampleRate();
+
+	//OpenGL Oscilloscope
+	m_pVASTXperience.oscilloscopeRingBuffer->writeSamples(buffer, 0, buffer.getNumSamples());
 }
 
 //==============================================================================
 bool VASTAudioProcessor::hasEditor() const
 {
-	return true; // (change this to false if you choose to not supply an editor)
+	return ! VAST_HEADLESS;
 }
 
 AudioProcessorEditor* VASTAudioProcessor::createEditor()
 {
+#if VAST_HEADLESS
+	return nullptr;
+#else
 	VDBG("Create VASTAudioProcessorEditor");
 	readSettingsFromFile(); //to sync changed plugin sizes
 	VASTAudioProcessorEditor* editor = new VASTAudioProcessorEditor(*this);
 
 	editor->setActiveLookAndFeel(m_activeLookAndFeel);
 	return editor;
+#endif
 }
 
 //from plugin model to tree
-void VASTAudioProcessor::addChunkTreeState(ValueTree* treeState) { //for save
+void VASTAudioProcessor::addChunkTreeState(ValueTree* treeState, bool withAudioData) { //for save
 																   //OscBanks
 	VDBG("Appending chunk data for stateInformation");
 	String childName = "chunkData";
@@ -797,10 +819,14 @@ void VASTAudioProcessor::addChunkTreeState(ValueTree* treeState) { //for save
 	ValueTree l_tree{};
 	treeState->appendChild(l_chunkTree, nullptr);
 
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < 4 && withAudioData; i++) {
 		childName = "oscBank" + String(i);
 		l_tree = ValueTree(Identifier(childName));
-		std::shared_ptr<CVASTWaveTable> wavetable = m_pVASTXperience.m_Poly.m_OscBank[i].getWavetablePointer();
+		std::shared_ptr<CVASTWaveTable> wavetable;
+		{
+			const VASTEngineScope scope(*this);
+			wavetable = m_pVASTXperience.m_Poly.m_OscBank[i].getNewestWavetable();
+		}
 		if (wavetable->bufferedValueTree.hasProperty("waveTableName")) {
 			l_tree.copyPropertiesAndChildrenFrom(wavetable->bufferedValueTree, nullptr);
 		}
@@ -811,13 +837,28 @@ void VASTAudioProcessor::addChunkTreeState(ValueTree* treeState) { //for save
 	}
 
 	//WAV File
-	if (m_pVASTXperience.m_Poly.getSamplerSound() != nullptr) {
+	if (withAudioData && m_pVASTXperience.m_Poly.getSamplerSound() != nullptr) {
 		VASTSamplerSound* sound = (VASTSamplerSound*)m_pVASTXperience.m_Poly.getSamplerSound();
 		childName = "sampleData";
 		l_tree = ValueTree(Identifier(childName));
 		l_chunkTree.appendChild(l_tree, nullptr);
 		vassert(l_tree.isValid());
 		sound->getValueTreeState(&l_tree, nullptr /*&m_undoManager*/);
+	}
+
+	//the audio thread changes these too: copy them, then write the copies
+	struct Copies {
+		VASTMSEGData msegs[5], stepSeqs[3];
+		VASTARPData arp;
+	};
+	const auto copies = std::make_unique<Copies>();
+	{
+		const VASTEngineScope scope(*this);
+		for (int i = 0; i < 5; i++)
+			copies->msegs[i].copyDataFrom(m_pVASTXperience.m_Set.m_MSEGData[i]);
+		for (int i = 0; i < 3; i++)
+			copies->stepSeqs[i].copyDataFrom(m_pVASTXperience.m_Set.m_StepSeqData[i]);
+		copies->arp.copyDataFrom(m_pVASTXperience.m_Set.m_ARPData);
 	}
 
 	//msegs
@@ -827,7 +868,7 @@ void VASTAudioProcessor::addChunkTreeState(ValueTree* treeState) { //for save
 		l_chunkTree.appendChild(l_tree, nullptr);
 		vassert(l_tree.isValid());
 		if (l_tree.isValid())
-			m_pVASTXperience.m_Set.m_MSEGData[i].getValueTreeState(&l_tree, nullptr /*&m_undoManager*/, true); //is mseg
+			copies->msegs[i].getValueTreeState(&l_tree, nullptr /*&m_undoManager*/, true); //is mseg
 		else 
 			setErrorState(vastErrorState::errorState2_invalidMSEGData);
 	}
@@ -839,7 +880,7 @@ void VASTAudioProcessor::addChunkTreeState(ValueTree* treeState) { //for save
 		l_chunkTree.appendChild(l_tree, nullptr);
 		vassert(l_tree.isValid());
 		if (l_tree.isValid())
-			m_pVASTXperience.m_Set.m_StepSeqData[i].getValueTreeState(&l_tree, nullptr /*&m_undoManager*/, false); //is stepseq
+			copies->stepSeqs[i].getValueTreeState(&l_tree, nullptr /*&m_undoManager*/, false); //is stepseq
 		else
 			setErrorState(vastErrorState::errorState3_invalidStepSeqData);
 	}	
@@ -851,7 +892,7 @@ void VASTAudioProcessor::addChunkTreeState(ValueTree* treeState) { //for save
 		l_chunkTree.appendChild(l_tree, nullptr);
 		vassert(l_tree.isValid());
 		if (l_tree.isValid())
-			m_pVASTXperience.m_Set.m_ARPData.getValueTreeState(&l_tree, nullptr /*&m_undoManager*/);
+			copies->arp.getValueTreeState(&l_tree, nullptr /*&m_undoManager*/);
 		else
 			setErrorState(vastErrorState::errorState4_invalidArpData);
 	}
@@ -891,11 +932,13 @@ void VASTAudioProcessor::addChunkTreeState(ValueTree* treeState) { //for save
 
 bool VASTAudioProcessor::doUndo() {	
 	bool success = m_parameterState.undoManager->undo();	
+#if ! VAST_HEADLESS
 	VASTAudioProcessorEditor* editor = (VASTAudioProcessorEditor*)getActiveEditor();
 	if (editor != nullptr) {
         if (editor->vaporizerComponent.get() != nullptr)
             editor->vaporizerComponent->updateAll();
 	}
+#endif
 
 	return success;
 }
@@ -932,6 +975,12 @@ void VASTAudioProcessor::getStateInformation(MemoryBlock& destData)
 	//const ScopedLock sl(getCallbackLock()); //do not lock here, this causes audio process locks and CPU spikes
 
 	XmlElement xml = createPatchXML(true); //VASTVaporizerParamsV2.10000 behavior
+#if VAST_WCLAP
+	ValueTree settings = getSoundSettings(); //the original keeps them in a file of the user only
+	settings.removeProperty("keyboardHold", nullptr);
+	settings.removeProperty("solo", nullptr);
+	xml.addChildElement(settings.createXml().release());
+#endif
 	copyXmlToBinary(xml, destData);
 }
 
@@ -944,11 +993,17 @@ void VASTAudioProcessor::setStateInformation(const void* data, int sizeInBytes) 
 
 	// load many presets - bank
 
-	m_tSetChunkCalled = Time::getMillisecondCounter();
-	
 	//https://docs.juce.com/master/tutorial_audio_processor_value_tree_state.html
 	std::unique_ptr<XmlElement> xmlState(getXmlFromBinary(data, sizeInBytes));
+	if (xmlState == nullptr) { //damaged
+		setErrorState(vastErrorState::errorState6_loadPresetFromFileXMLParsingFailed);
+		return;
+	}
 
+#if VAST_WCLAP
+	if (const auto* settings = xmlState->getChildByName("SoundSettings"))
+		setSoundSettings(ValueTree::fromXml(*settings));
+#endif
 	String version = xmlState->getStringAttribute("PatchVersion");
 	VASTPresetElement lElem;
 	if (version.equalsIgnoreCase("VASTVaporizerParamsV2.00000")) //old behavior: internal representation
@@ -993,7 +1048,7 @@ int VASTAudioProcessor::getNumUserPresets() const {
 }
 
 bool VASTAudioProcessor::loadUserPatchMetaData(File file, VASTPresetElement& lPreset) {
-    std::unique_ptr<juce::XmlDocument> xml(new XmlDocument(file));
+	const auto xml = m_presetData.openPreset(file.getFullPathName());
 	const VASTPresetElement lElem = lPreset;
 	bool success = loadPatchXML(xml.get(), true, &lElem, lPreset.presetarrayindex, lPreset); //names only
 	return success;
@@ -1004,45 +1059,25 @@ bool VASTAudioProcessor::loadUserPatchMetaData(File file, VASTPresetElement& lPr
 //define factory bank
 void VASTAudioProcessor::loadPreset(int index) {
 	VDBG("Load preset " << index);
-	//after this it has to be quick
-	//CriticalSection::ScopedLockType lock(m_pVASTXperience.m_Set.audioProcessBlockRunning);
-	//SpinLock::ScopedLockType lock(m_pVASTXperience.m_Set.audioProcessBlockRunning);
-	//const ScopedLock sl(getCallbackLock());
-    
-	//XML files are defined in BinaryData.h
-	if (index > 9000) return; // safety
-
-	m_curPatchDataLoadRequestedIndex = index;
-
-	//stop all playing notes
-	m_pVASTXperience.m_Poly.stopAllNotes(true);
-	m_pVASTXperience.m_iFadeOutSamples.store(m_pVASTXperience.m_iMaxFadeSamples);
-
-	//array defines index!
-	if (index >= getNumPrograms()) {
+	const VASTPresetElement* element = m_presetData.getPreset(index);
+	if (element == nullptr) {
 		vassertfalse;
 		return;
 	}
-	if ((m_presetData.getPreset(index)->isFactory == true) || (m_presetData.getPreset(index)->invalid == true)) { //init patch or invalid
-		//m_curPatchData = *m_PresetArray[index];
-		ValueTree emptytree;
-		VASTPresetElement lPatch = m_presetData.getCurPatchData();
-		std::thread load_thread(&VASTAudioProcessor::passTreeToAudioThread, emptytree, false, lPatch, index, this, true, true); //init only
-		load_thread.detach();
-	}
-	else { // user preset
-		File jFile = File(m_presetData.getPreset(index)->internalid); //change to fullpathname
-        std::unique_ptr<juce::XmlDocument> xmlDoc(new XmlDocument(jFile));
 
+	m_curPatchDataLoadRequestedIndex = index;
+
+	if (element->isFactory || element->invalid) //init patch or invalid
+		applyPatchTree({}, false, m_presetData.getCurPatchData(), index, true); //init only
+	else { // user preset
+		const auto xmlDoc = m_presetData.openPreset(element->internalid); //change to fullpathname
 		VASTPresetElement lPatch = m_presetData.getCurPatchData();
-		bool success = loadPatchXML(xmlDoc.get(), false, &m_presetData.getCurPatchData(), index, lPatch);
-		if (!success) {
-			m_presetData.reloadPresetArray(false);
-			setCurrentProgram(0); //revert to init			
+		if (!loadPatchXML(xmlDoc.get(), false, &m_presetData.getCurPatchData(), index, lPatch)) {
+			m_presetData.reloadPresetArray();
+			applyPatchTree({}, false, m_presetData.getCurPatchData(), 0, true); //revert to init
 		}
-		requestUIInitAfterPrestLoad();
 	}
-    m_presetToLoad = -1;
+	requestUIInitAfterPrestLoad();
 }
 
 //load from file - not called when loading from state
@@ -1106,7 +1141,7 @@ XmlElement VASTAudioProcessor::createPatchXML(bool externalRepresentation) { //f
 		}
 	}
 
-	copied_state.setProperty("PatchVersion", "VASTVaporizerParamsV2.20000", nullptr); //newest version 29.10.2019
+	copied_state.setProperty("PatchVersion", m_pVASTXperience.m_Set.m_bBeforeV22CompatibilityMode ? "VASTVaporizerParamsV2.10000" : "VASTVaporizerParamsV2.20000", nullptr); //newest version 29.10.2019, an older patch stays one
 	copied_state.setProperty("PatchName", m_presetData.getCurPatchData().presetname, nullptr);
 	copied_state.setProperty("PatchCategory", m_presetData.getCurPatchData().category, nullptr);
 	copied_state.setProperty("PatchTag", m_presetData.getCurPatchData().freetag, nullptr);
@@ -1151,12 +1186,7 @@ void VASTAudioProcessor::xmlParseToPatch(XmlElement *pRoot, bool bNameOnly, cons
 				resultPresetData.customModulator4Text = tree.getProperty("CustomModulator4Text").toString();
 			}
 			else  { 
-				if (isFromState) {
-					passTreeToAudioThread(tree, externalRepresentation, resultPresetData, index, this, false, false); //unthreaded
-				} else { //ui load threaded
-					std::thread load_thread(&VASTAudioProcessor::passTreeToAudioThread, tree, externalRepresentation, resultPresetData, index, this, true, false);
-					load_thread.detach();
-				}				
+				applyPatchTree(tree, externalRepresentation, resultPresetData, index, false);
 			}
 		} 
 	}
@@ -1166,310 +1196,69 @@ void VASTAudioProcessor::xmlParseToPatch(XmlElement *pRoot, bool bNameOnly, cons
 	}
 }
 
-void VASTAudioProcessor::passTreeToAudioThread(ValueTree tree, bool externalRepresentation, VASTPresetElement preset, int index, VASTAudioProcessor* processor, bool isSeparateThread, bool initOnly) {
-	VDBG("passTreeToAudioThread started.");
-	if (processor == nullptr) return;
+//false: the patch is damaged, everything stays as it is
+bool VASTAudioProcessor::applyPatchTree(ValueTree tree, bool externalRepresentation, VASTPresetElement preset, int index, bool initOnly) {
+	std::shared_ptr<CVASTWaveTable> wavetables[4];
+	std::unique_ptr<VASTSamplerSound> sampler;
+	const ValueTree chunkTree = tree.getChildWithName("chunkData");
 
-	if (!initOnly)
-		if (!tree.isValid()) {
-			processor->setErrorState(vastErrorState::errorState20_loadPresetInvalidTree);
-			return;
-		}
-
-	int waitstate = 0;	
-	if (isSeparateThread) {
-		processor->registerThread();
-		if (processor->getTreeThreadLock() == true) {
-			processor->unregisterThread();
-			//This is not an error state. The current load thread is just not executed. Another load will return. 
-			return;
-		}
-	}	
-	
-	waitstate = 0;
-	if (!processor->m_pVASTXperience.audioProcessLock()) {
-		processor->unregisterThread();
-		//This is not an error state. The current load thread is just not executed. Another load will return. 
-		vassertfalse;
-		return; //some other task has already blocked it
-	}
-	if (isSeparateThread) {
-		if ((processor->m_bAudioThreadStarted) && (!processor->m_wasBypassed)) {
-			while (processor->m_pVASTXperience.getBlockProcessingIsBlockedSuccessfully() == false) {
-				VDBG("getBlockProcessingIsBlockedSuccessfully() is false - suspending load process!");				
-				std::this_thread::sleep_for(std::chrono::milliseconds(250));
-				waitstate += 50;
-				if (waitstate > 2500) {
-					//processor->m_pVASTXperience.audioProcessUnlock(); //must not unlock here
-					processor->unregisterThread();
-					processor->setErrorState(vastErrorState::errorState16_loadPresetLockUnsuccessful);
-					VDBG("ERROR! getBlockProcessingIsBlockedSuccessfully() is false - terminating load process!");
-					return; //end after 25s waiting time
-				}
-			}
-		}
-	}
-
-	if (isSeparateThread) {
-		if ((processor->m_bAudioThreadStarted) && (!processor->m_wasBypassed)) {
-			if (!processor->m_pVASTXperience.getBlockProcessingIsBlockedSuccessfully()) {
-				vassertfalse;
-				processor->unregisterThread();
-				if (!processor->m_pVASTXperience.audioProcessUnlock()) {
-					//already in error state
-				}
-				processor->setErrorState(vastErrorState::errorState16_loadPresetLockUnsuccessful);
-				return;
-			}
-		}
-	}
-	
-    /*
-	std::shared_ptr<CVASTWaveTable> m_bank_wavetableToUpdate[4] = { processor->m_pVASTXperience.m_Poly.m_OscBank[0].getSoftOrCopyWavetable(false),
-        processor->m_pVASTXperience.m_Poly.m_OscBank[1].getSoftOrCopyWavetable(false),
-        processor->m_pVASTXperience.m_Poly.m_OscBank[2].getSoftOrCopyWavetable(false),
-        processor->m_pVASTXperience.m_Poly.m_OscBank[3].getSoftOrCopyWavetable(false) };
-     */
-    
-    std::shared_ptr<CVASTWaveTable> m_bank_wavetableToUpdate[4] = { 
-        std::make_shared<CVASTWaveTable>(processor->m_pVASTXperience.m_Set),
-        std::make_shared<CVASTWaveTable>(processor->m_pVASTXperience.m_Set),
-        std::make_shared<CVASTWaveTable>(processor->m_pVASTXperience.m_Set),
-        std::make_shared<CVASTWaveTable>(processor->m_pVASTXperience.m_Set)
-    };
-
-	//adapt to formerly too long parameter lengthes for compatibility
-	for (int i = 0; i < tree.getNumChildren(); i++) {
-		ValueTree loadedTreeChild = tree.getChild(i);
-		String ids = loadedTreeChild.getPropertyAsValue("id", nullptr, false).toString();
-		if (ids.contains("MultibandCompressor")) {
-			VDBG("Replaced old value: " << ids);
-			loadedTreeChild.setProperty("id", ids.replaceFirstOccurrenceOf("MultibandCompressor", "MBComp", false), nullptr);
-		}
-	}
-
-	VASTSamplerSound* m_soundToUpdate;
-	bool b_success = false;
+	//---------------------------------------------------------------------------------------
+	//read everything first, while the audio thread plays on
 	if (!initOnly) {
-		if (externalRepresentation) { //when loading from file
-			for (int i = 0; i < tree.getNumChildren(); i++) {
-				//check if valid element
-				ValueTree loadedTreeChild = tree.getChild(i);
-				Identifier elem = loadedTreeChild.getType(); //"PARAM" ...
-				ValueTree wantedChild = processor->m_parameterState.state.getChildWithName(elem);
-				if (!wantedChild.isValid()) {
-					if (!elem.toString().equalsIgnoreCase("chunkData")) //chunkData is not in the active state, added on demand
-						jassertfalse;
-				}
-				else {
-					if (elem.toString().equalsIgnoreCase("PARAM")) {
-						String loadedChildProperty = loadedTreeChild.getPropertyAsValue("id", nullptr, false).toString();
-						ValueTree parameterChild = processor->m_parameterState.state.getChildWithProperty("id", loadedChildProperty);
-						if (!parameterChild.isValid()) {
-							//delete the crap
-							VDBG("TreeValue removed: " << loadedTreeChild.getPropertyAsValue("id", nullptr, false).toString() << " " << loadedTreeChild.getPropertyAsValue("text", nullptr, false).toString());
-							tree.removeChild(tree.indexOf(loadedTreeChild), nullptr);
-							jassertfalse; //error state or tempered preset?
-						}
-						else {
-							//change from "text" to "value" here
-							String loadedChildText = loadedTreeChild.getPropertyAsValue("text", nullptr, false).toString();
-
-							AudioProcessorParameterWithID* param = processor->m_parameterState.getParameter(loadedChildProperty);
-							vassert(param != nullptr);
-							String valStr = "";
-							if (loadedChildProperty.startsWith("m_f") || loadedChildProperty.startsWith("m_i")) //take float and int as it is
-								valStr = loadedChildText;
-							else {
-								//valStr = String(param->getAllValueStrings().indexOf(loadedChildText, true)); //bool and combobox need to be translated							
-								juce::NormalisableRange<float> range = processor->m_parameterState.getParameterRange(param->paramID);
-								valStr = String(range.convertFrom0to1(param->getValueForText(loadedChildText)));
-							}
-
-							loadedTreeChild.setProperty(
-								"value",
-								valStr, nullptr);
-							loadedTreeChild.removeProperty("text", nullptr);                                                       
-						}
-					}
-				}
-			}
+		if (!tree.isValid()) {
+			setErrorState(vastErrorState::errorState20_loadPresetInvalidTree);
+			return false;
 		}
-		
-		processor->initializeToDefaults();
+		if (!chunkTree.isValid()) {
+			setErrorState(vastErrorState::errorState10_loadPresetChunkDataInvalid);
+			return false;
+		}
 
-		//chunks - for daw state and file!
-		String childName = "chunkData";
-		ValueTree l_chunkTree = tree.getChildWithName(Identifier(childName));
-		if (l_chunkTree.isValid()) { //init patch does not have it			
-		//Prepare OscBanks wavetables
-			ValueTree l_tree{};
-			for (int bank = 0; bank < 4; bank++) {
-				childName = "oscBank" + String(bank);
-				l_tree = l_chunkTree.getChildWithName(Identifier(childName));
-				if (!l_tree.isValid()) {
-					processor->setErrorState(vastErrorState::errorState8_loadPresetOscillatorTreeInvalid);
-					processor->unregisterThread();
-					if (!processor->m_pVASTXperience.audioProcessUnlock()) {
-						//already in error state
-					}
-					return; //error handling
-				}
-				if (!m_bank_wavetableToUpdate[bank]->setValueTreeState(&l_tree, processor->getWTmode())) {
-					processor->setErrorState(vastErrorState::errorState9_loadPresetWavetableDataInvalid);
-					processor->unregisterThread();
-					if (!processor->m_pVASTXperience.audioProcessUnlock()) {
-						//already in error state
-					}
-					return; //error handling
-				}
+		for (int i = tree.getNumChildren(); --i >= 0;) {
+			ValueTree child = tree.getChild(i);
+			if (child == chunkTree)
+				continue;
+			String id = child.getProperty("id").toString();
+			if (id.contains("MultibandCompressor")) { //adapt to formerly too long parameter lengthes for compatibility
+				id = id.replaceFirstOccurrenceOf("MultibandCompressor", "MBComp", false);
+				child.setProperty("id", id, nullptr);
 			}
+			auto* param = child.hasType("PARAM") ? m_parameterState.getParameter(id) : nullptr;
+			if (param != nullptr && externalRepresentation) { //when loading from file: change from "text" to "value" here
+				const String text = child.getProperty("text").toString();
+				child.setProperty("value", (id.startsWith("m_f") || id.startsWith("m_i")) ? text //take float and int as it is
+					: String(m_parameterState.getParameterRange(id).convertFrom0to1(param->getValueForText(text))), nullptr);
+				child.removeProperty("text", nullptr);
+			}
+			if (param == nullptr || !std::isfinite((float) child.getProperty("value"))) //unknown or damaged: gets its default
+				tree.removeChild(i, nullptr);
+		}
 
-			//WAV
-			childName = "sampleData";
-			m_soundToUpdate = nullptr;
-			l_tree = l_chunkTree.getChildWithName(Identifier(childName));
-			if (l_tree.isValid()) { //might not exist which is OK		
-				m_soundToUpdate = VASTSamplerSound::getSoundFromTree(&l_tree); //check for memory leak here!!
+		for (int bank = 0; bank < 4; bank++) {
+			ValueTree bankTree = chunkTree.getChildWithName(Identifier("oscBank" + String(bank)));
+			if (!bankTree.isValid()) {
+				setErrorState(vastErrorState::errorState8_loadPresetOscillatorTreeInvalid);
+				return false;
+			}
+			wavetables[bank] = std::make_shared<CVASTWaveTable>(m_pVASTXperience.m_Set);
+			if (!wavetables[bank]->setValueTreeState(&bankTree, getWTmode())) {
+				setErrorState(vastErrorState::errorState9_loadPresetWavetableDataInvalid);
+				return false;
 			}
 		}
 
-		b_success = true;
-
-		if ((preset.version.equalsIgnoreCase("VASTVaporizerParamsV2.00000")) || //have to adapt skew modulation for older patches
-			(preset.version.equalsIgnoreCase("VASTVaporizerParamsV2.10000"))) {
-			processor->m_pVASTXperience.m_Set.m_bBeforeV22CompatibilityMode = true;
-		}
-
-		if (l_chunkTree.isValid()) { //init patch does not have it
-			ValueTree l_tree{};
-			//---------------------------------------------------------------------------------------
-			//after this it has to be quick
-
-			//WAV
-			if (m_soundToUpdate != nullptr) {
-				VASTSynthesiserSound* sound = processor->m_pVASTXperience.m_Poly.getSynthSound();
-				vassert(sound != nullptr);
-				if (sound != nullptr) {
-					sound->clearSamplerSound();
-					sound->addSamplerSound(m_soundToUpdate); //changed done inside
-				}
-				else
-					processor->setErrorState(vastErrorState::errorState10_loadPresetChunkDataInvalid);
-			}
-
-			//msegs
-			for (int mseg = 0; mseg < 5; mseg++) {
-				childName = "msegData" + String(mseg);
-				l_tree = l_chunkTree.getChildWithName(Identifier(childName));
-				if (l_tree.isValid()) {
-					processor->m_pVASTXperience.m_Set.m_MSEGData_changed[mseg].setValueTreeState(&l_tree, true, &processor->m_pVASTXperience.m_Set); //is mseg
-					processor->m_pVASTXperience.m_Set.m_MSEGData[mseg].setValueTreeState(&l_tree, true, &processor->m_pVASTXperience.m_Set); //is mseg
-				}
-			}
-
-			//step seqs
-			for (int i = 0; i < 3; i++) {
-				childName = "stepSeqData" + String(i);
-				l_tree = l_chunkTree.getChildWithName(Identifier(childName));
-				if (l_tree.isValid()) {
-					processor->m_pVASTXperience.m_Set.m_StepSeqData_changed[i].setValueTreeState(&l_tree, false, &processor->m_pVASTXperience.m_Set); //is stepseq
-					processor->m_pVASTXperience.m_Set.m_StepSeqData[i].setValueTreeState(&l_tree, false, &processor->m_pVASTXperience.m_Set); //is stepseq
-				}
-			}
-
-			//arp
-			for (int i = 0; i < 1; i++) { //only one
-				childName = "arpData" + String(i);
-				l_tree = l_chunkTree.getChildWithName(Identifier(childName));
-				if (l_tree.isValid()) {
-					processor->m_pVASTXperience.m_Set.m_ARPData_changed.setValueTreeState(&l_tree);
-					processor->m_pVASTXperience.m_Set.m_ARPData.setValueTreeState(&l_tree);
-				}
-			}
-
-			//fx bus
-			{
-				childName = "fxBusData" + String(1);
-				l_tree = l_chunkTree.getChildWithName(Identifier(childName));
-				if (l_tree.isValid()) {
-					processor->m_pVASTXperience.m_fxBus1.setValueTreeState(&l_tree);
-				}
-			}
-			{
-				childName = "fxBusData" + String(2);
-				l_tree = l_chunkTree.getChildWithName(Identifier(childName));
-				if (l_tree.isValid()) {
-					processor->m_pVASTXperience.m_fxBus2.setValueTreeState(&l_tree);
-				}
-			}
-			{
-				childName = "fxBusData" + String(3);
-				l_tree = l_chunkTree.getChildWithName(Identifier(childName));
-				if (l_tree.isValid()) {
-					processor->m_pVASTXperience.m_fxBus3.setValueTreeState(&l_tree);
-				}
-			}
-
-			tree.removeChild(l_chunkTree, nullptr);
-			VDBG("passTreeToAudioThread repalce tree start.");
-			processor->m_parameterState.replaceState(tree);
-			VDBG("passTreeToAudioThread repalce tree end.");
-
-			processor->m_pVASTXperience.m_Poly.updateVariables();
-			processor->m_pVASTXperience.m_Poly.updateLFO(0);
-			processor->m_pVASTXperience.m_Poly.updateLFO(1);
-			processor->m_pVASTXperience.m_Poly.updateLFO(2);
-			processor->m_pVASTXperience.m_Poly.updateLFO(3);
-			processor->m_pVASTXperience.m_Poly.updateLFO(4);
-
-			//wavetables	
-			for (int bank = 0; bank < 4; bank++) {
-				int wtFxType = 0; 
-				float wtFxVal = 0.f; 
-				switch (bank) {
-				case 0:
-					wtFxType = processor->m_pVASTXperience.m_Set.m_State->m_uWTFX_OscA->load();
-					wtFxVal = processor->m_pVASTXperience.m_Set.m_State->m_fWTFXVal_OscA->load();
-					break;
-				case 1:
-					wtFxType = processor->m_pVASTXperience.m_Set.m_State->m_uWTFX_OscB->load();
-					wtFxVal = processor->m_pVASTXperience.m_Set.m_State->m_fWTFXVal_OscB->load();
-					break;
-				case 2:
-					wtFxType = processor->m_pVASTXperience.m_Set.m_State->m_uWTFX_OscC->load();
-					wtFxVal = processor->m_pVASTXperience.m_Set.m_State->m_fWTFXVal_OscC->load();
-					break;
-				case 3:
-					wtFxType = processor->m_pVASTXperience.m_Set.m_State->m_uWTFX_OscD->load();
-					wtFxVal = processor->m_pVASTXperience.m_Set.m_State->m_fWTFXVal_OscD->load();
-					break;
-				}
-
-				//Expensive and optional
-				//m_bank_wavetableToUpdate[bank]->pregenerateWithWTFX(wtFxType, wtFxVal, processor->getWTmode());
-				//Expensive and optional
-
-				if (processor->m_bAudioThreadCurrentlyRunning)
-					processor->m_pVASTXperience.m_Poly.m_OscBank[bank].setWavetableSoftFade(m_bank_wavetableToUpdate[bank]);
-				else
-					processor->m_pVASTXperience.m_Poly.m_OscBank[bank].setWavetable(m_bank_wavetableToUpdate[bank]); //save from state, audio process not running				
-			}
-		}
-		else
-			processor->setErrorState(vastErrorState::errorState10_loadPresetChunkDataInvalid);
-	}
-	else {
-		processor->initializeToDefaults();
-		b_success = true;
+		ValueTree sampleTree = chunkTree.getChildWithName("sampleData");
+		if (sampleTree.isValid()) //might not exist which is OK
+			sampler.reset(VASTSamplerSound::getSoundFromTree(&sampleTree));
 	}
 
 	VASTPresetElement presetElement;
-	presetElement = *processor->m_presetData.getPreset(index);
-	if (!initOnly) { 
+	if (const auto* element = m_presetData.getPreset(index))
+		presetElement = *element;
+	else if (const auto* init = m_presetData.getPreset(0))
+		presetElement = *init;
+	if (!initOnly) {
 		presetElement.isFactory = false;
-		//presetElement.internalid = 
-		//presetElement.presetid = 
 		presetElement.presetname = tree.getProperty("PatchName").toString();
 		presetElement.category = tree.getProperty("PatchCategory").toString();
 		presetElement.freetag = tree.getProperty("PatchTag").toString();
@@ -1482,98 +1271,93 @@ void VASTAudioProcessor::passTreeToAudioThread(ValueTree tree, bool externalRepr
 		presetElement.customModulator3Text = tree.getProperty("CustomModulator3Text").toString();
 		presetElement.customModulator4Text = tree.getProperty("CustomModulator4Text").toString();
 	}
-	processor->m_presetData.exchangeCurPatchData(presetElement);
-	
-	processor->m_curPatchDataLoadRequestedIndex = presetElement.presetarrayindex;
 
-	processor->m_parameterState.undoManager->clearUndoHistory();
-	processor->m_parameterState.undoManager->beginNewTransaction(); //start new transcation only here?
+	//---------------------------------------------------------------------------------------
+	//then exchange it. This includes setting all parameters, so it takes a few blocks
+	const VASTEngineLoadScope scope(*this);
+	auto& set = m_pVASTXperience.m_Set;
+	auto& poly = m_pVASTXperience.m_Poly;
 
-	processor->m_pVASTXperience.m_Poly.m_OscBank[0].setChangedFlag();
-	processor->m_pVASTXperience.m_Poly.m_OscBank[1].setChangedFlag();
-	processor->m_pVASTXperience.m_Poly.m_OscBank[2].setChangedFlag();
-	processor->m_pVASTXperience.m_Poly.m_OscBank[3].setChangedFlag();
+	initializeToDefaults();
 
-	if (b_success == false) {
-		processor->setErrorState(vastErrorState::errorState11_loadPresetUnsuccessful);
-		processor->requestUIAlert();
-		processor->requestUIInitAfterPrestLoad(); 
-		//---------------------------------------------------------------------------------------
-	}
-	else {
-		if (isSeparateThread) {
-			if ((processor->m_bAudioThreadStarted) && (!processor->m_wasBypassed)) {
-				if (!processor->m_pVASTXperience.nonThreadsafeIsBlockedProcessingInfo()) {
-					if (!processor->m_pVASTXperience.audioProcessLock()) {
-						//already locked by other process
-						processor->setErrorState(vastErrorState::errorState16_loadPresetLockUnsuccessful);
-						processor->unregisterThread();
-						return; //dont unlock what is not locked
-					}
-					if ((processor->m_bAudioThreadStarted) && (!(processor->m_pVASTXperience.getBlockProcessingIsBlockedSuccessfully()))) {
-						bool done = false;
-						int counter = 30;						
-						while (!done) {
-							if ((counter < 30) && ((processor->m_bAudioThreadStarted) && (!(processor->m_pVASTXperience.getBlockProcessingIsBlockedSuccessfully())))) {
-								VDBG("PassTree - sleep");
-								Thread::sleep(100);
-								counter++;
-								continue;
-							}
-							vassert(counter < 30); //process lock failed
-							if (counter == 30) {
-								processor->setErrorState(vastErrorState::errorState16_loadPresetLockUnsuccessful);
-								processor->unregisterThread();
-								return; //dont unlock what is not locked
-							}
-							done = true;
-						}
-					}
-				}
+	if (!initOnly) {
+		//have to adapt skew modulation for older patches
+		set.m_bBeforeV22CompatibilityMode = preset.version.equalsIgnoreCase("VASTVaporizerParamsV2.00000") ||
+			preset.version.equalsIgnoreCase("VASTVaporizerParamsV2.10000");
+
+		if (sampler != nullptr) {
+			poly.getSynthSound()->clearSamplerSound();
+			poly.getSynthSound()->addSamplerSound(sampler.release()); //changed done inside
+		}
+
+		for (int mseg = 0; mseg < 5; mseg++) {
+			ValueTree msegTree = chunkTree.getChildWithName(Identifier("msegData" + String(mseg)));
+			if (msegTree.isValid()) {
+				set.m_MSEGData_changed[mseg].setValueTreeState(&msegTree, true, &set); //is mseg
+				set.m_MSEGData[mseg].setValueTreeState(&msegTree, true, &set); //is mseg
 			}
 		}
-		if (processor->getSampleRate() != 0)
-			processor->m_pVASTXperience.prepareForPlay(processor->getSampleRate(), processor->getBlockSize());
-		processor->requestUIInitAfterPrestLoad(); 
-		//---------------------------------------------------------------------------------------
+
+		for (int i = 0; i < 3; i++) {
+			ValueTree stepSeqTree = chunkTree.getChildWithName(Identifier("stepSeqData" + String(i)));
+			if (stepSeqTree.isValid()) {
+				set.m_StepSeqData_changed[i].setValueTreeState(&stepSeqTree, false, &set); //is stepseq
+				set.m_StepSeqData[i].setValueTreeState(&stepSeqTree, false, &set); //is stepseq
+			}
+		}
+
+		ValueTree arpTree = chunkTree.getChildWithName("arpData0"); //only one
+		if (arpTree.isValid()) {
+			set.m_ARPData_changed.setValueTreeState(&arpTree);
+			set.m_ARPData.setValueTreeState(&arpTree);
+		}
+
+		CVASTFXBus* busses[] = { &m_pVASTXperience.m_fxBus1, &m_pVASTXperience.m_fxBus2, &m_pVASTXperience.m_fxBus3 };
+		for (int i = 0; i < 3; i++) {
+			ValueTree busTree = chunkTree.getChildWithName(Identifier("fxBusData" + String(i + 1)));
+			if (busTree.isValid())
+				busses[i]->setValueTreeState(&busTree);
+		}
+
+		tree.removeChild(chunkTree, nullptr);
+		m_parameterState.replaceState(tree);
+
+		poly.updateVariables();
+		for (int lfo = 0; lfo < 5; lfo++)
+			poly.updateLFO(lfo);
+
+		for (int bank = 0; bank < 4; bank++)
+			poly.m_OscBank[bank].setWavetable(wavetables[bank]);
 	}
 
-	processor->m_pVASTXperience.m_iFadeInSamples.store(processor->m_pVASTXperience.m_iMaxFadeSamples);
-	//===============================
+	m_presetData.exchangeCurPatchData(presetElement);
+	m_curPatchDataLoadRequestedIndex = presetElement.presetarrayindex;
 
-	processor->unregisterThread();
-	processor->m_pVASTXperience.audioProcessUnlock(); 
-	processor->m_loadedPresetIndexCount++;
-	VDBG("passTreeToAudioThread ended.");
+	m_parameterState.undoManager->clearUndoHistory();
+	m_parameterState.undoManager->beginNewTransaction(); //start new transcation only here?
+
+	for (int bank = 0; bank < 4; bank++)
+		poly.m_OscBank[bank].setChangedFlag();
+
+	if (getSampleRate() != 0)
+		m_pVASTXperience.prepareForPlay(getSampleRate(), getBlockSize());
+	else
+		m_pVASTXperience.makeStructuralChanges();
+	m_pVASTXperience.applyEdits();
+	requestUIInitAfterPrestLoad();
+
+	m_pVASTXperience.m_iFadeInSamples.store(m_pVASTXperience.m_iMaxFadeSamples);
+	m_loadedPresetIndexCount++;
+	return true;
 }
 
 bool VASTAudioProcessor::lockedAndSafeToDoDeallocatios()
 {
-	if (isAudioThread()) //audioThread shall not lock itself
-		return true;
-	return ((!m_bAudioThreadStarted)
-		|| ((m_pVASTXperience.m_BlockProcessing.load() && m_pVASTXperience.m_BlockProcessingIsBlockedSuccessfully.load())));
-}
-
-void VASTAudioProcessor::registerThread() {
-	//const ScopedLock sl(getCallbackLock());
-	m_iNumPassTreeThreads++;
-	VDBG("Register Num Threads registered: " << m_iNumPassTreeThreads);
-}
-
-void VASTAudioProcessor::unregisterThread() {
-	//const ScopedLock sl(getCallbackLock());
-	m_iNumPassTreeThreads--;
-	if (m_iNumPassTreeThreads < 0) m_iNumPassTreeThreads = 0;
-	VDBG("Unregister Num Threads registered: " << m_iNumPassTreeThreads);
-}
-
-bool VASTAudioProcessor::getTreeThreadLock() {
-	//const ScopedLock sl(getCallbackLock());
-	return m_iNumPassTreeThreads > 1;
+	return m_gate.isMine() && !isAudioThread();
 }
 
 void VASTAudioProcessor::toggleKeyboardHoldMode() {
+	const VASTEngineScope scope(*this);
     m_keyboardHoldMode.store(!m_keyboardHoldMode.load());
     m_pVASTXperience.m_Poly.setKeyboardHoldMode(m_keyboardHoldMode.load());
 }
@@ -1624,6 +1408,7 @@ void VASTAudioProcessor::togglePerspectiveDisplay(int lOscillatorBank) {
 
 void VASTAudioProcessor::setWTmode(int wtMode) {
 	if (wtMode != m_pVASTXperience.m_Set.m_WTmode) {
+		const VASTEngineScope scope(*this);
 		m_pVASTXperience.m_Set.m_WTmode = wtMode;
 		//recalc WT
 		for (int bank = 0; bank < 4; bank++)
@@ -1653,8 +1438,10 @@ int VASTAudioProcessor::getUIFontSize() const {
 
 void VASTAudioProcessor::setUIFontSize(int size) {
 	m_uiFontSize = size;
+#if ! VAST_HEADLESS
 	for (int i = 0; i < vastLookAndFeels.size(); i++)
 		vastLookAndFeels[i]->setUIFontSize(size);
+#endif
 	requestUIInit();
 }
 
@@ -1669,8 +1456,87 @@ int VASTAudioProcessor::getModWheelPermaLink() const
 }
 
 void VASTAudioProcessor::setUserTuningFile(String filename) {
+	setUserTuning(filename, filename.isEmpty() ? String() : VASTPresetData::locate(filename).loadFileAsString());
+}
+
+void VASTAudioProcessor::setUserTuning(const String& filename, const String& contents) {
+	const VASTEngineLoadScope scope(*this);
 	m_UserTuningFile = filename;
-	m_pVASTXperience.m_Set.setTuning(m_UserTuningFile);
+	m_UserTuning = contents;
+	m_pVASTXperience.m_Set.setTuning(m_UserTuning);
+}
+
+ValueTree VASTAudioProcessor::getSoundSettings() const {
+	ValueTree tree("SoundSettings");
+	tree.setProperty("wavetableMode", getWTmode(), nullptr);
+	tree.setProperty("mpeMode", m_MPEmode, nullptr);
+	tree.setProperty("modWheelLink", m_ModWheelPermaLink, nullptr);
+	tree.setProperty("bendRange", getBendRange(), nullptr);
+	tree.setProperty("tuningFile", m_UserTuningFile, nullptr);
+	tree.setProperty("tuning", m_UserTuning, nullptr);
+	tree.setProperty("keyboardHold", m_keyboardHoldMode.load(), nullptr);
+	int solo = 0;
+	for (int bank = 0; bank < 4; bank++)
+		if (m_pVASTXperience.m_Poly.m_OscBank[bank].getSoloMode()) solo |= 1 << bank;
+	tree.setProperty("solo", solo, nullptr);
+
+	ValueTree midi("MidiMapping");
+	for (int i = 0; i < 128; i++) {
+		const auto& entry = m_MidiMapping[i];
+		if (entry.paramID < 0) continue;
+		auto* param = dynamic_cast<AudioProcessorParameterWithID*>(getParameters()[entry.paramID]);
+		if (param == nullptr && entry.paramID != 9999) continue;
+		midi.setProperty("cc" + String(i), (param != nullptr ? param->paramID : String(entry.paramID)) + "|" + entry.componentVariableName, nullptr);
+	}
+	tree.appendChild(midi, nullptr);
+
+	for (int bank = 0; bank < 4; bank++) {
+		ValueTree programs("ProgramChangeBank");
+		const StringArray ids = m_presetData.getProgramChangeData(bank);
+		for (int i = 0; i < jmin(128, ids.size()); i++)
+			programs.setProperty("p" + String(i), ids[i], nullptr);
+		tree.appendChild(programs, nullptr);
+	}
+	return tree;
+}
+
+void VASTAudioProcessor::setSoundSettings(const ValueTree& tree) {
+	if (!tree.hasType("SoundSettings"))
+		return;
+	const VASTEngineLoadScope scope(*this);
+	setWTmode(jlimit(0, 3, int(tree.getProperty("wavetableMode", getWTmode()))));
+	setMPEmode(tree.getProperty("mpeMode", m_MPEmode));
+	setModWheelPermaLink(jlimit(0, 4, int(tree.getProperty("modWheelLink", m_ModWheelPermaLink))));
+	if (const int range = jlimit(0, 96, int(tree.getProperty("bendRange", getBendRange()))); range != getBendRange())
+		setBendRange(range);
+	if (tree.hasProperty("tuning") && tree["tuning"].toString() != m_UserTuning)
+		setUserTuning(tree["tuningFile"].toString(), tree["tuning"].toString());
+	if (tree.hasProperty("keyboardHold") && bool(tree["keyboardHold"]) != m_keyboardHoldMode.load())
+		toggleKeyboardHoldMode();
+	if (tree.hasProperty("solo"))
+		for (int bank = 0; bank < 4; bank++)
+			if (const bool solo = (int(tree["solo"]) >> bank) & 1; solo != m_pVASTXperience.m_Poly.m_OscBank[bank].getSoloMode())
+				m_pVASTXperience.m_Poly.m_OscBank[bank].setSoloMode(solo);
+
+	if (const ValueTree midi = tree.getChildWithName("MidiMapping"); midi.isValid()) {
+		loadZeroMidiMapping();
+		for (int i = 0; i < 128; i++) {
+			const String entry = midi["cc" + String(i)].toString(), id = entry.upToFirstOccurrenceOf("|", false, false);
+			auto* param = id.isEmpty() ? nullptr : m_parameterState.getParameter(id);
+			if (param == nullptr && id != "9999") continue;
+			m_MidiMapping[i].paramID = param != nullptr ? param->getParameterIndex() : 9999;
+			m_MidiMapping[i].isParam = param != nullptr;
+			m_MidiMapping[i].componentVariableName = entry.fromFirstOccurrenceOf("|", false, false);
+		}
+	}
+	int bank = 0;
+	for (const auto programs : tree) {
+		if (!programs.hasType("ProgramChangeBank") || bank > 3) continue;
+		StringArray ids;
+		for (int i = 0; i < 128 && programs.hasProperty("p" + String(i)); i++)
+			ids.add(programs["p" + String(i)].toString());
+		m_presetData.setProgramChangeArray(bank++, ids);
+	}
 }
 
 void VASTAudioProcessor::setBendRange(int bendRange) {
@@ -1703,22 +1569,26 @@ int VASTAudioProcessor::getMidiKeyboardBaseOctave()
 void VASTAudioProcessor::setMidiKeyboardCharLayout(String charLayout)
 {
 	m_MidiKeyboardCharLayout = charLayout;
+#if ! VAST_HEADLESS
 	VASTAudioProcessorEditor* editor = (VASTAudioProcessorEditor*)getActiveEditor();
 	if (editor != nullptr) {
 		if (editor->vaporizerComponent != nullptr) {
 			editor->vaporizerComponent->getKeyboardComponent()->updateMidiKeyboardCharLayout();
 		}
 	}
+#endif
 }
 
 void VASTAudioProcessor::setMidiKeyboardBaseOctave(int baseOctave)
 {
 	m_iMidiKeyboardBaseOctave = baseOctave;
+#if ! VAST_HEADLESS
 	VASTAudioProcessorEditor* editor = (VASTAudioProcessorEditor*)getActiveEditor();
 	if (editor != nullptr) {
 		if (editor->vaporizerComponent != nullptr)
 			editor->vaporizerComponent->getKeyboardComponent()->updateMidiKeyboardBaseOctave();
 	}	
+#endif
 }
 
 int VASTAudioProcessor::autoParamGetDestination(String parametername) {
@@ -2020,36 +1890,6 @@ bool VASTAudioProcessor::readLicense() {
 	return m_sLicenseInformation.m_bIsLicensed;
 }
 
-void VASTAudioProcessor::checkForNewerVersion(String resultString) {
-	StringArray resultTokens;
-	resultTokens.addTokens(resultString, ";", "\"");
-	for (int i = 0; i < resultTokens.size(); i++) {
-		StringArray wordToken;
-		wordToken.addTokens(resultTokens[i], ":", "\"");
-		if (wordToken.size() == 2) {
-			if (wordToken[0].equalsIgnoreCase("newestversion")) {
-				String newestversion = wordToken[1];
-				String lVersionStr = ProjectInfo::versionString;
-				StringArray versionToken;
-				versionToken.addTokens(newestversion, ".", "\"");
-				if (versionToken.size() == 3) {
-					int newestVersionCount = versionToken[0].getIntValue() * 10000 + versionToken[1].getIntValue() * 100 + versionToken[2].getIntValue(); //all two digits
-					versionToken.clear();
-					versionToken.addTokens(lVersionStr, ".", "\"");
-					if (versionToken.size() == 3) {
-						int versionCount = versionToken[0].getIntValue() * 10000 + versionToken[1].getIntValue() * 100 + versionToken[2].getIntValue(); //all two digits
-						if (versionCount < newestVersionCount) {
-							VDBG("There is a newer version out!");
-							m_showNewerVersionPopup = true;
-							m_newerVersionThatIsAvailble = newestversion;
-						}
-					}
-				}
-			}
-		}
-	}
-}
-
 String VASTAudioProcessor::FloatArrayToString(float* fData, int numFloat)
 {//Return String of multiple float values separated by commas 
 	String result = "";
@@ -2174,100 +2014,6 @@ bool VASTAudioProcessor::isLicensed() {
 	return m_sLicenseInformation.m_bIsLicensed;
 }
 
-// http://www.experts-exchange.com/Programming/Languages/CPP/Q_26823608.html
-JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE("-Wconversion")
-JUCE_BEGIN_IGNORE_WARNINGS_MSVC(4244 4267)
-std::string VASTAudioProcessor::XOREncrypt(std::string a_sValue, std::string a_sKey)
-{
-	std::string sRet;
-	sRet = a_sValue;
-
-	int idxVal = 0;
-	int size_svalue = a_sValue.length();
-	int idxKey = 0;
-	int size_skey = a_sKey.length();
-
-	while (idxVal < size_svalue)
-	{
-		sRet[idxVal] = sRet.at(idxVal) ^ a_sKey.at(idxKey);
-		idxVal++;
-		idxKey++;
-		if (idxKey >= size_skey)
-			idxKey = 0;
-	}
-
-	std::string  hexRepr;
-	convertToASCIIhex(hexRepr, sRet);
-
-	return hexRepr;
-}
-
-std::string  VASTAudioProcessor::XORDecrypt(std::string a_sValue, std::string  a_sKey)
-{
-	std::string  instring;
-	convertASCIIhexToString(instring, a_sValue);
-
-	std::string  sRet;
-	sRet = instring;
-
-	int idxVal = 0;
-	int size_svalue = instring.length();
-	int idxKey = 0;
-	int size_skey = a_sKey.length();
-
-	while (idxVal < size_svalue)
-	{
-		sRet[idxVal] = sRet.at(idxVal) ^ a_sKey.at(idxKey);
-		idxVal++;
-		idxKey++;
-		if (idxKey >= size_skey)
-			idxKey = 0;
-	}
-
-	return sRet;
-}
-JUCE_END_IGNORE_WARNINGS_MSVC
-JUCE_END_IGNORE_WARNINGS_GCC_LIKE
-
-void VASTAudioProcessor::convertASCIIhexToString(std::string & output, std::string & input) {
-	const char* const lut = "0123456789ABCDEF";
-	size_t len = input.length();
-	if (len & 1) throw std::invalid_argument("odd length");
-
-	string output_temp;
-	string outstr;
-	outstr.reserve(len / 2);
-	for (size_t i = 0; i < len; i += 2)
-	{
-		char a = input[i];
-		const char* p = std::lower_bound(lut, lut + 16, a);
-		if (*p != a) throw std::invalid_argument("not a hex digit");
-
-		char b = input[i + 1];
-		const char* q = std::lower_bound(lut, lut + 16, b);
-		if (*q != b) throw std::invalid_argument("not a hex digit");
-
-		output_temp.push_back(((p - lut) << 4) | (q - lut));
-	}
-	output = output_temp;
-}
-
-void VASTAudioProcessor::convertToASCIIhex(std::string & output, std::string & input) {
-	const char* const lut = "0123456789ABCDEF";
-	size_t len = input.length();
-
-	string output_temp;
-	string outstr;
-	outstr.reserve(2 * len);
-	for (size_t i = 0; i < len; ++i)
-	{
-		const unsigned char c = input[i];
-		output_temp.push_back(lut[c >> 4]);
-		output_temp.push_back(lut[c & 15]);
-	}
-	output = output_temp;
-}
-
 //==============================================================================
 // Midi Mapping
 int VASTAudioProcessor::midiMappingGetParameterIndex(int iCC) {
@@ -2331,7 +2077,7 @@ void VASTAudioProcessor::initSettings() {
 		m_MidiKeyboardCharLayout = "ysxdcvgbhnjmq2w3er5t6z7"; //FL Studio setup			
 		m_iMidiKeyboardBaseOctave = 2; //FL Studio setup
 
-        writeSettingsToFile();
+        writeSettingsToFileAsync();
     }
 }
 
@@ -2383,12 +2129,9 @@ JUCE> File::getSpecialLocation(File::userHomeDirectory)  =$HOME "~"
 */
 
 void VASTAudioProcessor::writeSettingsToFileAsync() {
-	Component::SafePointer<Label> spl(&safePointerLabel);
-    VASTAudioProcessor* processor_ = this;
-		Timer::callAfterDelay(50, [spl, processor_, this] {
-			if (spl != nullptr)
-				writeSettingsToFile();
-		});
+#if ! (VAST_WCLAP && VAST_HEADLESS) //the page writes it
+	writeSettingsToFile(); //main thread, not after 50 ms: the processor could be gone by then
+#endif
 }
 
 bool VASTAudioProcessor::writeSettingsToFile() {
@@ -2415,8 +2158,10 @@ bool VASTAudioProcessor::writeSettingsToFile() {
 
 	settings->setAttribute("BendRange", String(getBendRange()));
 
+#if ! VAST_HEADLESS
 	settings->setAttribute("PresetBrowserSortColumn", getCurrentVASTLookAndFeel()->presetTableSortColumn);
 	settings->setAttribute("PresetBrowserSortForward", (getCurrentVASTLookAndFeel()->presetTableSortColumnForward == true ? "X" : ""));
+#endif
 
 	settings->setAttribute("TogglePerspectiveDisplay_Osc1", (m_bTogglePerspectiveDisplay[0] == true ? "X" : ""));
 	settings->setAttribute("TogglePerspectiveDisplay_Osc2", (m_bTogglePerspectiveDisplay[1] == true ? "X" : ""));
@@ -2583,6 +2328,16 @@ String VASTAudioProcessor::getSettingsFilePath(bool read, bool &migrate_legacy) 
 }
 
 bool VASTAudioProcessor::readSettingsFromFile() {
+#if VAST_WCLAP
+	if (m_initCompleted.load()) { //what changes the sound belongs to the instance and its state by now
+		const ValueTree sound = getSoundSettings();
+		m_initCompleted.store(false);
+		const bool success = readSettingsFromFile();
+		m_initCompleted.store(true);
+		setSoundSettings(sound);
+		return success;
+	}
+#endif
 	loadZeroMidiMapping();
 
 	string line = "";
@@ -2617,13 +2372,13 @@ bool VASTAudioProcessor::readSettingsFromFile() {
 					{
 						for (int i = 0; i < pChild->getNumAttributes(); i++) {
 							if (pChild->getAttributeName(i).equalsIgnoreCase("PresetRootFolder") == true) {
-								m_UserPresetRootFolder = pChild->getAttributeValue(i);
+								m_UserPresetRootFolder = VASTPresetData::locate(pChild->getAttributeValue(i)).getFullPathName();
 							}
 							else if (pChild->getAttributeName(i).equalsIgnoreCase("WavetableRootFolder") == true) {
-								m_UserWavetableRootFolder = pChild->getAttributeValue(i);
+								m_UserWavetableRootFolder = VASTPresetData::locate(pChild->getAttributeValue(i)).getFullPathName();
 							}
 							else if (pChild->getAttributeName(i).equalsIgnoreCase("WavRootFolder") == true) {
-								m_UserWavRootFolder = pChild->getAttributeValue(i);
+								m_UserWavRootFolder = VASTPresetData::locate(pChild->getAttributeValue(i)).getFullPathName();
 							}
 							else if (pChild->getAttributeName(i).equalsIgnoreCase("TuningFile") == true) {
 								m_UserTuningFile = pChild->getAttributeValue(i);
@@ -2670,12 +2425,14 @@ bool VASTAudioProcessor::readSettingsFromFile() {
 								int bendRange = pChild->getAttributeValue(i).getIntValue();
 								setBendRange(bendRange);
 							}
+#if ! VAST_HEADLESS
 							else if (pChild->getAttributeName(i).equalsIgnoreCase("PresetBrowserSortColumn") == true) {
 								getCurrentVASTLookAndFeel()->presetTableSortColumn = pChild->getAttributeValue(i).getIntValue();
 							}
 							else if (pChild->getAttributeName(i).equalsIgnoreCase("PresetBrowserSortForward") == true) {
 								getCurrentVASTLookAndFeel()->presetTableSortColumnForward = (pChild->getAttributeValue(i) == "X" ? true : false);
 							}
+#endif
 							else if (pChild->getAttributeName(i).equalsIgnoreCase("TogglePerspectiveDisplay_Osc1") == true) {
 								m_bTogglePerspectiveDisplay[0] = (pChild->getAttributeValue(i) == "X" ? true : false);
 							}
@@ -2862,6 +2619,7 @@ bool VASTAudioProcessor::readSettingsFromFile() {
 	return true;
 }
 
+#if ! VAST_HEADLESS
 void VASTAudioProcessor::initLookAndFeels() {
 	vastLookAndFeels.add(new VASTLookAndFeelThemeDefault(m_pVASTXperience.m_Set, this));
 	vastLookAndFeels.add(new VASTLookAndFeelThemeIce(m_pVASTXperience.m_Set, this));
@@ -2874,6 +2632,7 @@ VASTLookAndFeel* VASTAudioProcessor::getCurrentVASTLookAndFeel() {
 	vassert(lf != nullptr);
 	return lf;
 }
+#endif
 
 void VASTAudioProcessor::loadDefaultMidiMapping() {
 	typedef struct
@@ -3183,11 +2942,17 @@ bool VASTAudioProcessor::isEditorCurrentlyProbablyVisible()
 	return m_editorIsProbablyVisible.load();
 }
 
-void VASTAudioProcessor::registerComponentValueUpdate(String uiComponentName, float lValue)
+String VASTAudioProcessor::getComponentToUpdate()
 {
-	m_bShallComponentValueUpdate.store(true);
-	m_shallComponentUpdate = uiComponentName;
+	const int iCC = m_shallComponentUpdateController.load();
+	return iCC >= 0 ? m_MidiMapping[iCC].componentVariableName : String();
+}
+
+void VASTAudioProcessor::registerComponentValueUpdate(int iCC, float lValue) //audio thread
+{
 	m_shallComponentUpdateValue.store(lValue);
+	m_shallComponentUpdateController.store(iCC);
+	m_bShallComponentValueUpdate.store(true);
 }
 
 void VASTAudioProcessor::crashHandler(void*) {

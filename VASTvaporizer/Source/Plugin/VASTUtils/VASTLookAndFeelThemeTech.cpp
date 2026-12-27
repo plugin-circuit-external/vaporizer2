@@ -26,11 +26,11 @@ VASTLookAndFeelThemeTech::VASTLookAndFeelThemeTech(CVASTSettings& set, VASTAudio
 
 	mFontSizeFactor = 0.9f;
 	setUIFontSize(0);
-	myDefaultFontRegular = m_Set->getCustomFont(CVASTSettings::customFonts::SFUIDisplayRegular);
+	myDefaultFontRegular = m_Set->getCustomFont(CVASTSettings::customFonts::InterRegular);
 	myDefaultFontRegular.setDefaultMinimumHorizontalScaleFactor(1.0);
 	myDefaultFontRegular.setSizeAndStyle(12.f, myDefaultFontBold.getStyleFlags(), 1.0f, 0.0f); // no squashing, no kerning
 
-	myDefaultFontBold = m_Set->getCustomFont(CVASTSettings::customFonts::SFUIDisplayBold);
+	myDefaultFontBold = m_Set->getCustomFont(CVASTSettings::customFonts::InterBold);
 	myDefaultFontBold.setDefaultMinimumHorizontalScaleFactor(1.0);
 	myDefaultFontBold.setSizeAndStyle(12.f, myDefaultFontBold.getStyleFlags(), 1.0f, 0.0f); // no squashing, no kerning	
 	

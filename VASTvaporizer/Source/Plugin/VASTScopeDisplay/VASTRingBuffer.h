@@ -6,6 +6,8 @@ VAST Dynamics
 
 #include "../../Engine/VASTEngineHeader.h"
 
+#define OGL2D_RING_BUFFER_SIZE 11025 * 10 //0.25s * 10
+
 /** A circular, lock-free buffer for multiple channels of audio.
  
     Supports a single writer (producer) and any number of readers (consumers).

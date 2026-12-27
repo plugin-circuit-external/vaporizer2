@@ -197,6 +197,7 @@ void CVASTCompressorExpander::processBlock (AudioSampleBuffer& buffer, MidiBuffe
 
 		m_fLimiterRatio_smoothed.setTargetValue(m_Set->getParameterValueWithMatrixModulation(m_fLimiterRatio, MODMATDEST::LimiterRatio, &inputState));
 		float R = m_fLimiterRatio_smoothed.getNextValue();
+		if (R <= 0.f) R = 1.f; //on its way from 0 after the start: a division by 0 would mute the effect for good
 
 		m_fLimiterGain_smoothed.setTargetValue(m_Set->getParameterValueWithMatrixModulation(m_fLimiterMakeupGain, MODMATDEST::LimiterGain, &inputState));
 		float lLimiterGain = m_fLimiterGain_smoothed.getNextValue();

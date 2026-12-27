@@ -1,84 +1,74 @@
 /*
-VAST Dynamics Audio Software (TM)
-
-Delay with Soft Logic
+The delay of the comb filters: it glides to a new length by one sample per step.
 */
 
 #pragma once
 
-#include "../../VASTSettings.h"
-
-// underflow protection
-#ifndef FLT_MIN_PLUS 
-	#define FLT_MIN_PLUS          1.175494351e-38         /* min positive value */
-#endif
-#ifndef FLT_MIN_MINUS 
-	#define FLT_MIN_MINUS        -1.175494351e-38         /* min negative value */
-#endif
+#include "VASTDelayRing.h"
 
 class CVASTDelay
 {
 public:
-	// constructor/destructor
-	CVASTDelay(void);
-	virtual ~CVASTDelay(void);  // base class MUST declare virtual destructor
+	void allocate(double sampleRate, double maxDelay_ms) { // not on the audio thread
+		m_sampleRate = float(sampleRate);
+		m_ring.allocate(int(maxDelay_ms * sampleRate / 1000.0) + 4);
+		m_needsReset = true;
+	}
 
-	void needsResetBeforUse();
-	bool m_needsResetBeforUse = false;
+	void needsResetBeforUse() { m_needsReset = true; }
 
-protected:
-	// member variables
-	//
-	// delay in samples; float supports fractional delay
-	float m_fDelayInSamples;
+	void setDelay_mSec(float delay_ms) {
+		m_delay_ms = delay_ms;
+		if (m_length == 0.f)
+			m_length = delay_ms * (m_sampleRate / 1000.f);
+	}
 
-	// output attenuation value, cooked
-	float m_fOutputAttenuation;
+	float getDelay_mSec() const { return m_delay_ms; }
 
-    std::unique_ptr<AudioSampleBuffer> m_pBuffer;
+	// Between a reset and the first step there is nothing to read
+	bool isEmpty() const { return m_whole == 0; }
 
-	// sample rate (needed for other function)
-	int m_nSampleRate;
+	float readDelay() {
+		if (m_needsReset) {
+			m_needsReset = false;
+			clear();
+		}
 
-	// Attenuation in dB, set by Parent Plug In
-	float m_fOutputAttenuation_dB;
+		const double target = double(m_delay_ms) * (double(m_sampleRate) / 1000.0);
+		if (m_length != target) {
+			m_length += m_length < target ? 1.f : -1.f;
+			m_whole = juce::jlimit(0, m_ring.size() - 2, int(m_length));
+		}
 
-	// functions for the owner plug-in to call
-public:
-	// delay in mSec, set by Parent Plug In
-	float m_fDelay_ms;
+		const float value = m_ring.read(m_whole, m_length - float(int(m_length)));
+		if (std::fabs(value) <= 10.f)
+			return value;
+		clear(); // it got out of hand, or is not a number
+		return 0.f;
+	}
 
-	// read/write index values for circ buffer
-	int m_nReadIndex;
-	int m_nWriteIndex;
+	void writeDelayAndInc(float value) {
+		m_ring.write(value);
+		m_ring.advance();
+	}
 
-	// declare buffer and zero
-	void init(int nDelayLength);
+	// Back to a new one's state
+	void reset() {
+		clear();
+		m_length = m_delay_ms = 0.f;
+		m_needsReset = false;
+	}
 
-	// function to cook variables
-	void cookVariables();
+private:
+	void clear() {
+		m_ring.clear();
+		m_whole = 0;
+	}
 
-	void softAdjustVariables(); //CHTS - do it smooth
-
-	// flush buffer, reset pointers to top
-	void resetDelay();
-
-	// set functions for Parent Plug In
-	void setDelay_mSec(float fmSec);
-	void setSampleRate(int nFs){m_nSampleRate = nFs;};
-	void setOutputAttenuation_dB(float fAttendB);
-
-	// read the delay without writing or incrementing
-	float readDelay();
-
-	// read the delay at an arbitrary time without writing or incrementing
-	float readDelayAt(float fmSec);
-
-	// write the input and icrement pointers
-	void writeDelayAndInc(float fDelayInput);
-
-	// process audio
-	bool processAudio(float* pInput, float* pOutput);
-
+	VASTDelayRing m_ring;
+	float m_sampleRate = 44100.f;
+	float m_delay_ms = 0.f;
+	float m_length = 0.f; // now, in samples
+	int m_whole = 0;
+	bool m_needsReset = true;
 };
-

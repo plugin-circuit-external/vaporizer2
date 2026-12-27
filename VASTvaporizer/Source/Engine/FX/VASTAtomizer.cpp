@@ -226,10 +226,9 @@ void CVASTAtomizer::prepareToPlay(double , int samplesPerBlock) {
 	//m_iSampleRate is set in useOversampling
 	m_iExpectedSamplesPerBlock = samplesPerBlock;
 	setup(2);
-	if (m_bOversampling)
-		m_fBuffer.setSize(2, samplesPerBlock * C_OVERSAMPLING_RATIO, false, false, false); 
-	else 
-		m_fBuffer.setSize(2, samplesPerBlock, false, false, false); 
+	m_fBuffer.setSize(2, samplesPerBlock * C_OVERSAMPLING_RATIO, false, false, true); //room for both
+	if (!m_bOversampling)
+		m_fBuffer.setSize(2, samplesPerBlock, false, false, true);
 
 	//stft.updateParameters((int)paramFftSize.getTargetValue(),
 //		(int)paramHopSize.getTargetValue(),
@@ -250,6 +249,8 @@ void CVASTAtomizer::prepareToPlay(double , int samplesPerBlock) {
 		updateParameters(4096, 2, STFT::windowTypeHann); //recomendation 50% overlap and hann window
 	else 
 		updateParameters(1024, 2, STFT::windowTypeHann); //recomendation 50% overlap and hann window
+	m_LFO.init(); //from the start of its wave
+	m_LFO.restartPhase();
 	m_LFO.updateMainVariables(m_iSampleRate, int(*m_uAtomizerLFOWave), 1, 1.0, 0, 0); //TODO CHECK
 	m_LFO.startLFOFrequency(*m_fAtomizerLFOFreq, -1);
 	reset();

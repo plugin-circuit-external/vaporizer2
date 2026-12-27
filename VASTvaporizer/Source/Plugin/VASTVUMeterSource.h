@@ -142,16 +142,14 @@ public:
 	Call this method to measure a block af levels to be displayed in the meters
 	*/
 	template<typename FloatType>
-	void measureBlock(const juce::AudioBuffer<FloatType>& buffer)
+	void measureBlock(const juce::AudioBuffer<FloatType>& buffer, juce::int64 now)
 	{
-		lastMeasurement = juce::Time::currentTimeMillis();
+		lastMeasurement = now;
 		if (!suspended) {
 			const int         numChannels = buffer.getNumChannels();
 			const int         numSamples = buffer.getNumSamples();
 
-			levels.resize(numChannels);
-
-			for (int channel = 0; channel < numChannels; ++channel) {
+			for (int channel = 0; channel < jmin(numChannels, int(levels.size())); ++channel) {
 				levels[channel].setLevels(lastMeasurement,
 					buffer.getMagnitude(channel, 0, numSamples),
 					buffer.getRMSLevel(channel, 0, numSamples),

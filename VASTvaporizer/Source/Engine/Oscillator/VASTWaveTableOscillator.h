@@ -24,6 +24,8 @@ public:
 	~CVASTWaveTableOscillator(void);
 
 	void syncPhasor(int unisonOsci);
+	void restartPhase() { phasor[0] = 0.f; }
+	void forgetNote();
 	//inline float getPhasor() { return phasor; };
 	//inline float getPhaseInc() { return phaseInc; };
 

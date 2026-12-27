@@ -10,6 +10,8 @@ class VASTARPData {
 public:
 	VASTARPData();
 
+	static constexpr int C_MAX_ARP_STEPS = 128;
+
 	typedef struct ArpPattern {
 		const std::string name;
 		int length;

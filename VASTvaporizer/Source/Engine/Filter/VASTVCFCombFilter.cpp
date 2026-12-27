@@ -40,12 +40,8 @@ void CVASTVCFCombFilter::parameterChanged(const String& parameterID, float newVa
 void CVASTVCFCombFilter::prepareToPlay(double sampleRate, int samplesPerBlock) {
 	m_iSampleRate = sampleRate;
 	m_iExpectedSamplesPerBlock = samplesPerBlock;
-	mDelayLeft.needsResetBeforUse();
-	mDelayLeft.setOutputAttenuation_dB(0);
-	mDelayLeft.setSampleRate(m_iSampleRate);
-	mDelayRight.needsResetBeforUse();
-	mDelayRight.setOutputAttenuation_dB(0);
-	mDelayRight.setSampleRate(m_iSampleRate);
+	mDelayLeft.allocate(m_iSampleRate, 1000.0 / 50.0); // down to 50 Hz
+	mDelayRight.allocate(m_iSampleRate, 1000.0 / 50.0);
 
 	const double smoothTime = 0.15; //experimental - clicks at 0.1, 0.5 works, 
 	m_fCombFrequOffset_smoothed.reset(m_iSampleRate, smoothTime);
@@ -63,10 +59,6 @@ void CVASTVCFCombFilter::reset() {
 }
 
 void CVASTVCFCombFilter::init() {
-	m_iSampleRate = m_Set->m_nSampleRate;
-	mDelayLeft.init(1 * (m_iSampleRate)); //TESTING  1 sec
-	mDelayRight.init(1 * (m_iSampleRate)); //TESTING  1 sec
-
 	reset();
 }
 
@@ -108,39 +100,20 @@ void CVASTVCFCombFilter::processBlock(dsp::AudioBlock<float> filterBlock, const 
 }
 
 bool CVASTVCFCombFilter::processAudioFrame(float* pInputBuffer, float* pOutputBuffer, MYUINT uNumInputChannels, MYUINT uNumOutputChannels, int currentFrameOSAdjusted) {
-	// read the delay line to get w(n-D); call base class
-	float ynL = mDelayLeft.readDelay();
-	float ynR = mDelayRight.readDelay();
+	const float delayedLeft = mDelayLeft.readDelay();
+	const float delayedRight = mDelayRight.readDelay();
 
-	if (mDelayLeft.m_nReadIndex == mDelayLeft.m_nWriteIndex)
-		ynL = 0;
+	const float lCombLevel = m_fCombLevel_smoothed.getNextValue();
+	const float lCombDryWet = m_fCombDryWet_smoothed.getNextValue();
 
-	if (mDelayRight.m_nReadIndex == mDelayRight.m_nWriteIndex)
-		ynR = 0;
+	// what comes back is 60 dB softer at level 0
+	const float feedback = powf(0.001f, 1.0f - lCombLevel / 101.0f);
+	const bool empty = mDelayLeft.isEmpty();
+	const float ynL = empty ? pInputBuffer[0] : delayedLeft;
+	const float ynR = empty ? pInputBuffer[1] : delayedRight;
+	mDelayLeft.writeDelayAndInc(pInputBuffer[0] + (empty ? 0.0f : feedback * delayedLeft));
+	mDelayRight.writeDelayAndInc(pInputBuffer[1] + (empty ? 0.0f : feedback * delayedRight));
 
-	// form fb = x(n) + m_fComb_gy(n)
-	//float fb = *pInput + m_fComb_g*yn;
-	
-// test https://christianfloisand.wordpress.com/tag/comb-filter/
-// test http://www.cs.cf.ac.uk/Dave/CM0268/PDF/10_CM0268_Audio_FX.pdf
-	
-	float lCombLevel = m_fCombLevel_smoothed.getNextValue();
-
-	float lCombDryWet = m_fCombDryWet_smoothed.getNextValue();
-
-	float fbL = pInputBuffer[0] + powf(0.001f, (1.0f - (lCombLevel / 101.0f))) * ynL;
-	float fbR = pInputBuffer[1] + powf(0.001f, (1.0f - (lCombLevel / 101.0f))) * ynR;
-
-	// write delay line
-	mDelayLeft.writeDelayAndInc(fbL);
-	mDelayRight.writeDelayAndInc(fbR);
-
-	// write the output sample (could be combined with above line)
-	if (mDelayLeft.m_nReadIndex == mDelayLeft.m_nWriteIndex)
-		ynL = pInputBuffer[0];
-	if (mDelayRight.m_nReadIndex == mDelayRight.m_nWriteIndex)
-		ynR = pInputBuffer[1];
-	
 	//mix filter in 
 	//float fMixinComb = (lCombDryWet / 100.f) * (float(m_iSoftFade) / float(C_MAX_SOFTFADE));
 	float fMixinComb = (lCombDryWet / 100.f);
@@ -158,7 +131,7 @@ bool CVASTVCFCombFilter::processAudioFrame(float* pInputBuffer, float* pOutputBu
 }
 
 float CVASTVCFCombFilter::getDelay_ms() {
-	return mDelayLeft.m_fDelay_ms;
+	return mDelayLeft.getDelay_mSec();
 }
 
 void CVASTVCFCombFilter::setDelay_mSec(float fmSec) {

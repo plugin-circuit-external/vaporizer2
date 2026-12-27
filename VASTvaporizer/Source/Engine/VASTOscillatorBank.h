@@ -34,9 +34,12 @@ public:
 	std::shared_ptr<CVASTWaveTable> getNewSharedSoftFadeWavetableNext()  const;
 	const std::shared_ptr<CVASTWaveTable>& getSoftFadeWavetablePointerNext()  const;
 
+	std::shared_ptr<CVASTWaveTable> getNewestWavetable() const; //what an edit has set, whether it is playing already or not
+
 	void recalcWavetable();
 
 	void prepareForPlay(int expectedSamplesPerBlock);
+	void freeUnusedWavetables(); //main thread
 
 	int getBankno() const;
 	
@@ -53,8 +56,6 @@ public:
 	bool getSoloMode() const;
 
 	std::shared_ptr<CVASTWaveTable> getSoftOrCopyWavetable(bool getCopy = false, bool copyAlsoFreqs = false); //returns a reference of an exisiting shared_ptr - not a new one - has to be ensured that SFNext is not used
-
-	CriticalSection mSharedPtrSoftFadeLock;
 
 	//https://stackoverflow.com/questions/11666610/how-to-give-priority-to-privileged-thread-in-mutex-locking
 	void addSoftFadeEditor();
@@ -86,6 +87,13 @@ private:
 	std::shared_ptr<CVASTWaveTable> m_wavetable_soft_fade_next; // wavetable reference to buffer
 	std::shared_ptr<CVASTWaveTable> m_wavetable_undo_buffered; 
 	std::shared_ptr<CVASTWaveTable> m_wavetable_undo_buffered_before;
+
+	void keep(const std::shared_ptr<CVASTWaveTable>& wavetable);
+	std::vector<std::shared_ptr<CVASTWaveTable>> m_kept; //only the main thread uses this: it holds every table until nobody else does, so the audio thread never frees one
+	int m_expectedSamplesPerBlock = 0;
+public:
+	std::atomic<int> m_numKept = 0;
+private:
 
 	VASTAudioProcessor* myProcessor;
 	CVASTSettings* m_Set; 

@@ -8,12 +8,16 @@ VAST Dynamics Audio Software (TM)
 #include <vector>
 #include "../VASTEngineHeader.h"
 #include "../VASTSettings.h"
+#ifdef VAST_FFT_MUFFT
 #include "../../muFFT/fft.h"
 #include "../../muFFT/fft_internal.h"
+#endif
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include "../VASTSettings.h"
+
+#include "../Utils/VASTTablePool.h"
 
 //no std::vector - is not trivially copyable!
 typedef struct sWaveTableFreq {
@@ -26,10 +30,10 @@ typedef struct sWaveTableFreq {
 	int maxHarmonics;
 	float wtFxVal;
 	int wtFxType;
-	std::vector<float> waveTableSamples;
+	VASTTableHandle waveTableSamples; //in CVASTSettings::m_tablePool
 	bool dirty; //means that vector with samples has to be redone
 	bool isBuffer; //is wx buffer freq
-	std::vector<float> naiveTableFXBufferCopy; //not always required, only in Buffer
+	bool forgotten = false; //by a reset: like one that never had an effect, but its samples are still those of the last one
 } sWaveTableFreq;
 
 typedef struct sWaveTablePosition {
@@ -37,15 +41,12 @@ typedef struct sWaveTablePosition {
 	int numWaveTableFreqsBuffer;
 	int wtPos;
 	std::vector<float> naiveTable; //always required
-	std::vector<float> naiveTableFX; //not always required	
-	std::vector<float> naiveTableFXDisplayCopy; //copied during softfade
-	bool naiveTableFXDirty = false;
-	bool hasFXTable = false;
+	std::vector<float> naiveTableFXDisplayCopy; //only of the editor
 	std::vector<dsp::Complex<float>> frequencyDomainBuffer;
 	int maxHarmonics;
 	bool isInitial; //describes if shall be saved or not
 	std::vector<sWaveTableFreq> waveTableFreqs;
-	std::vector<sWaveTableFreq> waveTableFreqsBuffer;
+	std::vector<sWaveTableFreq> waveTableFreqsBuffer; //has the capacity for C_MAX_NUM_FREQS from createFreqsIfNeeded on
 	bool dirty; //means that vector of wave table frequencies has to be redone
 } sWaveTablePosition;
 
@@ -79,7 +80,7 @@ public:
 	
 	std::vector<float>* getNaiveTableWithFXForDisplay(int wtPos, int wtFXType, float wtFXVal, bool forceRecalc);
 	std::vector<float>* getNaiveTable(int wtPos);
-	void frequencyDomainBufferFromNaive(int tableLen, const std::vector<float> &naiveTable, std::vector<dsp::Complex<float>> &frequencyDomainBuffer);
+	void frequencyDomainBufferFromNaive(int tableLen, const std::vector<float> &naiveTable, std::vector<dsp::Complex<float>> &frequencyDomainBuffer, bool whilePlaying = false);
 	std::vector<dsp::Complex<float>>* getFreqDomainBuffer(int wtPos);;
 
 	//WT FX
@@ -135,6 +136,7 @@ public:
 	bool setValueTreeState(ValueTree* tree, int wtMode);
 
 	void prepareForPlay(int expectedSamplesPerBlock);
+	void createAllFreqs(int wtMode); //before the audio thread gets the table
 	
 	void markAllWTFreqsDirty(); //need recalc
 	void pregenerateWithWTFX(int wtFxType, float wtFxVal, int wtMode);
@@ -154,9 +156,9 @@ public:
 	bool loadWavFile(wavFile* wavfile, bool preGenerate, int wtMode);
 	
 	static void getNaiveSamplesFromWave(std::vector<float> &nsamples, int wave);
-	std::vector<float> getSyncNaiveWave(std::vector<float> &naive, float paramvalue);
+	void getSyncNaiveWave(const std::vector<float> &naive, float paramvalue, std::vector<float> &samples); //both may be the same
 	std::vector<float> calcSyncNaiveWave(int wtPos, int naiveWtPos, float syncQuota);
-	std::vector<float> getPWMNaiveWave(std::vector<float> &naive, float paramvalue);
+	void getPWMNaiveWave(const std::vector<float> &naive, float paramvalue, std::vector<float> &samples); //not the same
 	std::vector<float> calcPWMNaiveWave(int wtPos, int naiveWtPos, float pwmQuota);
 	
 	bool m_multiSelect = false;
@@ -166,7 +168,6 @@ public:
 	int m_iWaveTableID = 0;
 	int getID() const;
 	int getChangeCounter() const;
-	void copyUIFXUpdates();
 
 	//make private
 	float m_fLastWTPosPerc_begin[C_MAX_POLY] = { 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f, 0.f }; //target at end of cycle
@@ -182,7 +183,12 @@ private:
 	int m_pow16[8] = { 1, 16, 256, 4096, 65536, 1048576, 16777216, 268435456 };
 
 	sWaveTableHeader wtheader;
-	std::vector<float> mc_emptyTable = std::vector<float>(C_WAVE_TABLE_SIZE, 0.0f);
+	//work areas for the tables that are calculated while playing
+	std::vector<float> m_fxTable = std::vector<float>(C_WAVE_TABLE_SIZE, 0.0f);
+	std::vector<float> m_fxInput = std::vector<float>(C_WAVE_TABLE_SIZE, 0.0f);
+	std::vector<float> m_fxSync = std::vector<float>(28000, 0.0f); //2048 + 256 / 255 * 25600 at most
+	std::vector<dsp::Complex<float>> m_fftIn = std::vector<dsp::Complex<float>>(C_WAVE_TABLE_SIZE, 0.0f);
+	std::vector<dsp::Complex<float>> m_fftOut = std::vector<dsp::Complex<float>>(C_WAVE_TABLE_SIZE, 0.0f);
 	std::vector<dsp::Complex<float>> mc_newBuffer = std::vector<dsp::Complex<float>>(C_WAVE_TABLE_SIZE, 0.0f);
 
 	void copyFrom(const CVASTWaveTable &wavetable);
@@ -192,8 +198,8 @@ private:
 	bool getWaveTablePosition(int wtPos, sWaveTablePosition* &waveTablePosition, sWaveTablePosition* &waveTablePositionNextPos, bool &hasNextFrame); //not const
 	void generateWaveTableFreqsFromTimeDomain(int wtPos, int tableLen, const std::vector<float> &waveSamples, bool preGenerate, int wtMode);
 	void makeWaveTableFreq(int wtPos, int len, float bottomFreq, float topFreq, int maxHarmonics, bool change, int tableindex, bool normalize, int wtMode, float wtFxVal, int wtFxType, float curFreq);
-	void addWaveTableFreq(int wtPos, int len, std::vector<float> &waveTableIn, float bottomFreq, float topFreq, int maxHarmonics, bool isInvalid, bool dirty, float wtFxVal, int wtFxType, bool buffer, std::vector<float> &naiveTableFXBufferCopy);
-	void changeWaveTableFreq(int wtPos, int tableindex, int len, std::vector<float> &waveTableIn, float bottomFreq, float topFreq, int maxHarmonics, bool invalid, bool dirty, float wtFxVal, int wtFxType);
+	void addWaveTableFreq(int wtPos, int len, VASTTableHandle waveTableIn, float bottomFreq, float topFreq, int maxHarmonics, bool isInvalid, bool dirty, float wtFxVal, int wtFxType, bool buffer);
+	void changeWaveTableFreq(int wtPos, int tableindex, int len, VASTTableHandle waveTableIn, float bottomFreq, float topFreq, int maxHarmonics, bool invalid, bool dirty, float wtFxVal, int wtFxType);
 	void putWaveTableFreqToBuffer(sWaveTablePosition* wtp, int tableindex);
 	int getNumWaveTableFreqs(int wtPos); //not const
 	bool getWavetableFreq(int wtPos, int freqindex, float* bottomFreq, float* topFreq);

@@ -6,7 +6,6 @@ VAST Dynamics Audio Software (TM)
 
 // base class
 #include "VASTDecimator.h"
-#include "VASTInterpolator.h"
 #include "../VASTSettings.h"
 #include <memory>
 
@@ -30,7 +29,6 @@ public:
 	float m_h_Left[1024];
 	float m_h_Right[1024];
 
-	//CInterpolator m_Interpolator;
 	CDecimator m_Decimator;
 
 	float m_pLeftInterpBuffer[C_OVERSAMPLING_RATIO];

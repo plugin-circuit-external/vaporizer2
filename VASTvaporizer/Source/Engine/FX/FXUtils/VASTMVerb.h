@@ -1,5 +1,7 @@
 /*
 VAST Dynamics Audio Software (TM)
+
+MVerb is by Martin Eastwood (GPL-3.0, https://github.com/martineastwood/mverb), changed by VAST Dynamics
 */
 
 #ifndef VASTEMVERB_H

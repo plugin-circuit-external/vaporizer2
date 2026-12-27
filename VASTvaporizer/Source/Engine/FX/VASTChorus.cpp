@@ -95,9 +95,6 @@ void CVASTChorus::initCompatibilityParameters() {
 void CVASTChorus::init() {
 	initParameters();
 
-	m_fCrossMix = 45.000000; //not per UI?
-	m_fHPF_Fc = 2000.000000; //not per UI?
-
 	m_ModDelayLeft.init();
 	m_ModDelayCenter.init();
 	m_ModDelayRight.init();
@@ -168,62 +165,19 @@ void CVASTChorus::updateLFOFreq() {
 
 void CVASTChorus::updateModules()
 {
-	// setup quad phase
-	m_ModDelayLeft.m_uLFOPhase = 1;  // 1: quad phase
-	m_ModDelayCenter.m_uLFOPhase = 0; // 0: normal
-	m_ModDelayRight.m_uLFOPhase = 0; // 
-
-	m_ModDelayLeft.m_LFO.m_bInvert = false;
-	m_ModDelayCenter.m_LFO.m_bInvert = false;
-	m_ModDelayRight.m_LFO.m_bInvert = true; // this one is inverted
-
-	//m_ModDelayLeft.m_fModDepth_pct = m_fModDepth_pct_L;
-	//m_ModDelayCenter.m_fModDepth_pct = m_fModDepth_pct_C;
-	//m_ModDelayRight.m_fModDepth_pct = m_fModDepth_pct_R;
-	m_ModDelayLeft.m_fModDepth_pct = m_fDepth;
-	m_ModDelayCenter.m_fModDepth_pct = m_fDepth;
-	m_ModDelayRight.m_fModDepth_pct = m_fDepth;
-
-	//m_ModDelayLeft.m_fModFrequency_Hz = m_fModFrequency_Hz_L;
-	//m_ModDelayCenter.m_fModFrequency_Hz = m_fModFrequency_Hz_C;
-	//m_ModDelayRight.m_fModFrequency_Hz = m_fModFrequency_Hz_R;
-	m_ModDelayLeft.m_fModFrequency_Hz = m_fFrequency;
-	m_ModDelayCenter.m_fModFrequency_Hz = m_fFrequency + 0.01f;
-	m_ModDelayRight.m_fModFrequency_Hz = m_fFrequency + 0.02f;
-
-	//m_ModDelayLeft.m_fFeedback_pct = m_fFeedback_pct_L;
-	//m_ModDelayCenter.m_fFeedback_pct = m_fFeedback_pct_C;
-	//m_ModDelayRight.m_fFeedback_pct = m_fFeedback_pct_R;
-	m_ModDelayLeft.m_fFeedback_pct = m_fDepth / 2.0;
-	m_ModDelayCenter.m_fFeedback_pct = m_fDepth / 3.0;
-	m_ModDelayRight.m_fFeedback_pct = m_fDepth / 2.0;
-
-	// CHORUS!
-	m_ModDelayLeft.m_uModType = 2;
-	m_ModDelayCenter.m_uModType = 2;
-	m_ModDelayRight.m_uModType = 2;
-	
-	m_ModDelayLeft.m_uLFOType = WAVE::tri; // triangle
-	m_ModDelayCenter.m_uLFOType = WAVE::tri;// triangle
-	m_ModDelayRight.m_uLFOType = WAVE::tri;// triangle
-	
-	// cook them
-	m_ModDelayLeft.updateLFO();
-	m_ModDelayCenter.updateLFO();
-	m_ModDelayRight.updateLFO();
-
-	m_ModDelayLeft.updateDDL();
-	m_ModDelayCenter.updateDDL();
-	m_ModDelayRight.updateDDL();
-
+	// three slightly different speeds, and the right side runs against the others
+	m_ModDelayRight.setInverted(true);
+	m_ModDelayLeft.set(m_fFrequency, m_fDepth, m_fDepth / 2.f);
+	m_ModDelayCenter.set(m_fFrequency + 0.01f, m_fDepth, m_fDepth / 3.f);
+	m_ModDelayRight.set(m_fFrequency + 0.02f, m_fDepth, m_fDepth / 2.f);
 }
 
 void CVASTChorus::prepareToPlay(double, int samplesPerBlock) {	
 	//m_iSampleRate is set in use oversampling
 	m_iExpectedSamplesPerBlock = samplesPerBlock;
-	m_ModDelayLeft.prepareForPlay(m_iSampleRate, m_bOversampling);
-	m_ModDelayCenter.prepareForPlay(m_iSampleRate, m_bOversampling);
-	m_ModDelayRight.prepareForPlay(m_iSampleRate, m_bOversampling);
+	m_ModDelayLeft.allocate(m_iSampleRate);
+	m_ModDelayCenter.allocate(m_iSampleRate);
+	m_ModDelayRight.allocate(m_iSampleRate);
 
 	const double smoothTime = 0.02;  
 	m_fChorusRate_hz_smoothed.reset(m_iSampleRate, smoothTime);	
@@ -231,16 +185,16 @@ void CVASTChorus::prepareToPlay(double, int samplesPerBlock) {
 	m_fChorusDryWet_smoothed.reset(m_iSampleRate, smoothTime);
 	m_fChorusGain_smoothed.reset(m_iSampleRate, smoothTime);
 
-	// dont leave this out it inits and cooks
-	updateModules();
-
 	reset();
+	m_ModDelayLeft.restart();
+	m_ModDelayCenter.restart();
+	m_ModDelayRight.restart();
 }
 
 void CVASTChorus::reset() {
-	m_ModDelayLeft.prepareForPlay(m_iSampleRate, m_bOversampling);
-	m_ModDelayCenter.prepareForPlay(m_iSampleRate, m_bOversampling);
-	m_ModDelayRight.prepareForPlay(m_iSampleRate, m_bOversampling);
+	m_ModDelayLeft.reset();
+	m_ModDelayCenter.reset();
+	m_ModDelayRight.reset();
 
 	m_fFrequency = 1.0f;
 	m_fDepth = 1.0f;
@@ -303,21 +257,9 @@ void CVASTChorus::processBlock(AudioSampleBuffer& buffer, MidiBuffer&, const int
 		float fIn[2]{ bufferWritePointerL[currentFrame] , bufferWritePointerR[currentFrame] };
 		float fOut[2]{ 0.f,0.f };
 		
-		//do chorus
-		float fChorusOut_L = 0;
-		float fChorusOut_C = 0;
-		float fChorusOut_R = 0;
-
-		float fLeftIn = fIn[0];
-		float fRightIn = fIn[1];
-
-		// form the center channel
-		float fCenterIn = 0.5*fLeftIn + 0.5*fRightIn;
-
-		// call the processAudioFrame()
-		m_ModDelayLeft.processAudioFrame(&fLeftIn, &fChorusOut_L, 1, 1);
-		m_ModDelayCenter.processAudioFrame(&fCenterIn, &fChorusOut_C, 1, 1);
-		m_ModDelayRight.processAudioFrame(&fRightIn, &fChorusOut_R, 1, 1);
+		float fChorusOut_L = m_ModDelayLeft.process(fIn[0]);
+		float fChorusOut_C = m_ModDelayCenter.process(0.5f * fIn[0] + 0.5f * fIn[1]);
+		float fChorusOut_R = m_ModDelayRight.process(fIn[1]);
 
 		//attenuate - otherwise to loud
 		fChorusOut_L *= 0.8f;

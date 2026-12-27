@@ -1,3 +1,4 @@
+// From Surge (GPL-3.0, https://github.com/surge-synthesizer/surge), changed by VAST Dynamics
 #include "VASTQFilterCoefficients.h"
 
 #include "../VASTEngineHeader.h"

@@ -1,0 +1,115 @@
+title = "Vaporizer2"
+description = "Hybrid synthesizer with four wavetable oscillators, a sampler, filters, effects and a wavetable editor"
+authors = ["VAST Dynamics"]
+license = "GPL-3.0-only"
+homepage = "https://www.vast-dynamics.com"
+
+[upstream]
+repository = "https://github.com/VASTDynamics/Vaporizer2"
+commit = "be740ad711914e522b4961df2e6cbbd5e755a487"
+changes = "Built for WebAssembly, with the editor as a separate web module. No locks and no allocations on the audio thread, damaged sessions are refused, notes no longer hang. The original's presets, wavetables, noises, impulse responses, icons and most fonts are replaced by own or free ones, some effects and filters are written anew. Without drag and drop of files, folders and update checks."
+
+[[component]]
+name = "Surge: quad filters, waveshapers and half-rate filter"
+license = "GPL-3.0-or-later"
+url = "https://github.com/surge-synthesizer/surge"
+copyright = ["Surge Synth Team and contributors, Claes Johanson"]
+note = "adapted by VAST Dynamics, without naming the source"
+paths = ["VASTvaporizer/Source/Engine/Filter/VASTQFilter.cpp", "VASTvaporizer/Source/Engine/Filter/VASTQFilter.h", "VASTvaporizer/Source/Engine/Filter/VASTQFilterCoefficients.cpp", "VASTvaporizer/Source/Engine/Filter/VASTQFilterCoefficients.h", "VASTvaporizer/Source/Engine/Utils/VASTSynthfunctions.h", "VASTvaporizer/Source/Engine/Oversampler/VASTDecimator.cpp", "VASTvaporizer/Source/Engine/Oversampler/VASTDecimator.h"]
+notice = ["LICENSE"]
+
+[[component]]
+name = "MVerb"
+license = "GPL-3.0-or-later"
+url = "https://github.com/martineastwood/mverb"
+copyright = ["Copyright (c) 2010 Martin Eastwood"]
+note = "changed by VAST Dynamics, without naming the source"
+paths = ["VASTvaporizer/Source/Engine/FX/FXUtils/VASTMVerb.h"]
+notice = ["LICENSE"]
+
+[[component]]
+name = "Audio Effects: short-time Fourier transform"
+license = "GPL-3.0-or-later"
+url = "https://github.com/juandagilc/Audio-Effects"
+copyright = ["Copyright (C) 2017 Juan Gil"]
+note = "changed by VAST Dynamics"
+paths = ["VASTvaporizer/Source/Engine/FX/FXUtils/STFT.h"]
+notice = ["LICENSE"]
+
+[[component]]
+name = "JUCE: vector operations and synthesiser"
+license = "ISC"
+url = "https://github.com/juce-framework/JUCE"
+copyright = ["Copyright (c) 2017 - ROLI Ltd."]
+note = "changed by VAST Dynamics"
+paths = ["VASTvaporizer/Source/Engine/Utils/VASTFloatVectorOperations.cpp", "VASTvaporizer/Source/Engine/Utils/VASTFloatVectorOperations.h", "VASTvaporizer/Source/Engine/VASTSynthesiser.cpp", "VASTvaporizer/Source/Engine/VASTSynthesiser.h"]
+notice = ["kit:licenses/ISC.txt"]
+
+[[component]]
+name = "AnaMark Tuning Library"
+license = "MIT"
+url = "https://github.com/zardini123/AnaMark-Tuning-Library"
+revision = "9d6160141f53235807ac65381ab3839a35ab4856"
+copyright = ["Copyright (C) 2009 Mark Henning, Germany"]
+paths = ["VASTvaporizer/Source/AnaMark-Tuning-Library"]
+notice = ["VASTvaporizer/Source/AnaMark-Tuning-Library/LICENSE.md"]
+
+[[component]]
+name = "Vaporizer2 logos"
+kind = "artwork"
+license = "GPL-3.0-only"
+copyright = ["VAST Dynamics"]
+note = "part of the plugin"
+paths = ["VASTvaporizer/Resources/logokreis.svg", "VASTvaporizer/Resources/logokreisvdalpha.png", "VASTvaporizer/Resources/logokreis-v.svg", "VASTvaporizer/Resources/vast.svg", "VASTvaporizer/Resources/dynamics.svg", "VASTvaporizer/Resources/vaporizer2.svg", "VASTvaporizer/Resources/copyright.svg"]
+notice = ["LICENSE"]
+
+[[component]]
+name = "Icons"
+kind = "artwork"
+license = "GPL-3.0-only"
+copyright = ["Vaporizer2 WCLAP port contributors"]
+note = "drawn for this port"
+paths = ["VASTvaporizer/Source/Plugin/VASTUtils/VASTIcons.h"]
+notice = ["LICENSE"]
+
+[[component]]
+name = "Factory presets and wavetables"
+kind = "artwork"
+license = "GPL-3.0-only"
+copyright = ["Vaporizer2 WCLAP port contributors"]
+note = "made for this port, the wavetables and noises are computed"
+paths = ["wclap/Presets", "wclap/Tables.cpp", "wclap/Tables.h"]
+notice = ["LICENSE"]
+
+[[component]]
+name = "Open Sans"
+kind = "font"
+license = "Apache-2.0"
+url = "https://github.com/googlefonts/opensans"
+copyright = ["Digitized data copyright © 2010-2011, Google Corporation."]
+paths = ["VASTvaporizer/Resources/Fonts/OpenSans-Regular.ttf", "VASTvaporizer/Resources/Fonts/OpenSans-Bold.ttf"]
+notice = ["wclap/licenses/Apache-2.0.txt"]
+
+[[component]]
+name = "Libre Franklin"
+kind = "font"
+license = "OFL-1.1"
+note = "reduced to Latin characters"
+paths = ["VASTvaporizer/Resources/Fonts/LibreFranklin-Regular.ttf", "VASTvaporizer/Resources/Fonts/LibreFranklin-Bold.ttf"]
+notice = ["VASTvaporizer/Resources/Fonts/LibreFranklin-OFL.txt"]
+
+[[component]]
+name = "Arimo"
+kind = "font"
+license = "OFL-1.1"
+note = "reduced to Latin characters"
+paths = ["VASTvaporizer/Resources/Fonts/Arimo-Regular.ttf", "VASTvaporizer/Resources/Fonts/Arimo-Bold.ttf"]
+notice = ["VASTvaporizer/Resources/Fonts/Arimo-OFL.txt"]
+
+[[component]]
+name = "Inter"
+kind = "font"
+license = "OFL-1.1"
+note = "reduced to Latin characters"
+paths = ["VASTvaporizer/Resources/Fonts/Inter-Regular.ttf", "VASTvaporizer/Resources/Fonts/Inter-Bold.ttf"]
+notice = ["VASTvaporizer/Resources/Fonts/Inter-OFL.txt"]

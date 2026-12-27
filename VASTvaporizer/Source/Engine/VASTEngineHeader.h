@@ -84,4 +84,13 @@ VAST Dynamics Software
 
 #include "JuceHeader.h"
 
+#include <functional>
+#include <sys/time.h>
+/** In place of a detached std::thread: a page has one thread, so it is done at once. */
+struct VASTDoNow {
+	template <class Function, class... Arguments>
+	explicit VASTDoNow(Function&& function, Arguments&&... arguments) { std::invoke(std::forward<Function>(function), std::forward<Arguments>(arguments)...); }
+	void detach() {}
+};
+
 #endif  // VASTENGINEHEADER_H_INCLUDED

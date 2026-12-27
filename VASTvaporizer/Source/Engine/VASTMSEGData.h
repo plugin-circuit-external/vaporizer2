@@ -15,6 +15,9 @@ public:
 	VASTMSEGData(const VASTMSEGData &); //copy constructor
 	void init();
 
+	static constexpr int C_MAX_MSEG_POINTS = 990; //doADSR leaves out what has more
+	static constexpr int C_MAX_STEPSEQ_STEPS = 128;
+
 	void copyDataFrom(const VASTMSEGData &copyData);
 	
 	enum EnvelopeMode { unipolar, biploar };
@@ -157,6 +160,7 @@ public:
     std::atomic<double> m_fReleaseSteps = 1.f;
 
 private:		
+	void reserve();
 	void checkLoop();
 	void calcADSR();
 	void doADSR();

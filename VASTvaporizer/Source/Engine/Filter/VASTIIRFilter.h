@@ -1,48 +1,40 @@
 /*
-VAST Dynamics Audio Software (TM)
+A second order section in transposed direct form for JUCE's coefficients: juce::IIRFilter without its lock.
 */
 
 #pragma once
 
 #include "../VASTEngineHeader.h"
-#include "../VASTSettings.h"
-#include <math.h>
 
-//==============================================================================
-
-class CVASTIIRFilter : public IIRFilter //seperate class due to missing nan check
+class CVASTIIRFilter
 {
 public:
-	void processSamples(float* const samples, const int numSamples) {
-		const SpinLock::ScopedLockType sl(processLock);
-
-		if (active)
-		{
-			auto c0 = coefficients.coefficients[0];
-			auto c1 = coefficients.coefficients[1];
-			auto c2 = coefficients.coefficients[2];
-			auto c3 = coefficients.coefficients[3];
-			auto c4 = coefficients.coefficients[4];
-			auto lv1 = v1, lv2 = v2;
-
-			for (int i = 0; i < numSamples; ++i)
-			{
-				auto in = samples[i];
-				auto out = c0 * in + lv1;
-
-				//CHVAST
-				if (isnan(out)) { //NaN check
-					out = 0.0f;
-				}
-
-				samples[i] = out;
-
-				lv1 = c1 * in - c3 * out + lv2;
-				lv2 = c2 * in - c4 * out;
-			}
-
-			JUCE_SNAP_TO_ZERO(lv1);  v1 = lv1;
-			JUCE_SNAP_TO_ZERO(lv2);  v2 = lv2;
-		}
+	void setCoefficients(const juce::IIRCoefficients& coefficients) {
+		std::copy(std::begin(coefficients.coefficients), std::end(coefficients.coefficients), m_c);
 	}
+
+	void reset() { m_v1 = m_v2 = 0.f; }
+
+	float process(float input) {
+		float output = m_c[0] * input + m_v1;
+		if (! std::isfinite(output)) {
+			output = 0.f;
+			reset();
+			return output;
+		}
+		m_v1 = m_c[1] * input - m_c[3] * output + m_v2;
+		m_v2 = m_c[2] * input - m_c[4] * output;
+		return output;
+	}
+
+	// After each block: the memory of a filter without input doesn't become a very small number
+	void snapToZero() {
+		if (std::fabs(m_v1) < 1.0e-8f) m_v1 = 0.f;
+		if (std::fabs(m_v2) < 1.0e-8f) m_v2 = 0.f;
+	}
+
+private:
+	float m_c[5] = {};
+	float m_v1 = 0.f;
+	float m_v2 = 0.f;
 };

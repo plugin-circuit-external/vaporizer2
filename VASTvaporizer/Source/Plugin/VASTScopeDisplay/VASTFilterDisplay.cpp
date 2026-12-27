@@ -44,8 +44,6 @@ VASTFilterDisplay::VASTFilterDisplay(VASTAudioProcessor* processor) :
 
 VASTFilterDisplay::~VASTFilterDisplay() {	
 	deleted_ = true;
-	while (m_iThreadsRunning.load() > 0)
-		Time::waitForMillisecondCounter(Time::getMillisecondCounter() + 10);
 	stopTimer();
 	this->setLookAndFeel(nullptr);
 	fft = nullptr;
@@ -159,7 +157,7 @@ void VASTFilterDisplay::resized()
 	
 	g.setColour(myEditor->getCurrentVASTLookAndFeel()->findVASTColour(VASTColours::colFilterDisplayText));
 	const String dbText = "+48dB";
-	float stringWidth = myFont.getStringWidthFloat(dbText);
+	float stringWidth = GlyphArrangement::getStringWidth(myFont, dbText);
 	g.drawText(dbText, waveformImageBuffer->getWidth() - stringWidth - 4.f, 2.f, stringWidth, fontHeight + 2.f, Justification::centredRight, false);
 	//g.drawText("-32dB", waveformImageBuffer->getWidth() - 40.f, waveformImageBuffer->getHeight() - 21.f, 35.f, 20.f, Justification::centredRight, false);
 
@@ -201,7 +199,7 @@ void VASTFilterDisplay::doUpdates(bool force) {
 	if (this->isShowing()) {
 		if (m_iThreadsRunning.load() <= 0) {
 			m_iThreadsRunning.store(m_iThreadsRunning.load() + 1);
-			std::thread update_thread(&VASTFilterDisplay::updateThread, this, force);
+			VASTDoNow update_thread(&VASTFilterDisplay::updateThread, this, force);
 			update_thread.detach();
 		}
 		else

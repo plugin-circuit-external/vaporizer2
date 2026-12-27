@@ -19,6 +19,24 @@
 
 #pragma once
 
+#if VAST_HEADLESS // the engine only needs the calculations
+#include <vector>
+#include "../Engine/VASTPluginConstants.h"
+
+class VASTWaveTableEditorComponent
+{
+public:
+	static void frequencyModulate(const std::vector<myFloat> &inSamples, std::vector<myFloat> &outSamples, int startSample, int endSample, float sinPhaseInc);
+	static void calcBend(const std::vector<myFloat> &inSamples, std::vector<myFloat> &outSamples, int startSample, int endSample, float bvendValue);
+	static void calcBloat(const std::vector<myFloat> &inSamples, std::vector<myFloat> &outSamples, int startSample, int endSample, float bloatValue);
+	static void calcFlip(const std::vector<myFloat> &inSamples, std::vector<myFloat> &outSamples, int startSample, int endSample, float flipValue);
+	static void calcMirror(const std::vector<myFloat> &inSamples, std::vector<myFloat> &outSamples, int startSample, int endSample, float flipValue);
+	static void calcBreed(const std::vector<myFloat> &inSamples, std::vector<myFloat> &outSamples, int startSample, int endSample, float breedValue);
+	static void calcSincify(const std::vector<myFloat> &inSamples, std::vector<myFloat> &outSamples, int startSample, int endSample, float breedValue);
+	static void calcBrew(const std::vector<myFloat> &inSamples, std::vector<myFloat> &outSamples, int startSample, int endSample, float brewValue);
+	static void calcWindow(const std::vector<myFloat> &inSamples, std::vector<myFloat> &outSamples, int startSample, int endSample, float windowValue);
+};
+#else
 //[Headers]     -- You can add your own extra header files here --
 #include "../Engine/VASTEngineHeader.h"
 #include "../Engine/VASTSampler.h"
@@ -439,4 +457,4 @@ private:
 
 //[EndFile] You can add extra defines here...
 //[/EndFile]
-
+#endif

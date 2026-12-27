@@ -649,7 +649,6 @@ void VASTOscilloscope::updateContent(bool force) {
 	}
 	else { //perspective display		
 		//**lock
-		myProcessor->m_pVASTXperience.m_Poly.m_OscBank[l_oscillatorBank].mSharedPtrSoftFadeLock.enter();
 		int numWTPos = wavetable->getNumPositions();
 		std::vector<float> wtcopy[C_MAX_NUM_POSITIONS];
 		for (int pos = 0; pos < numWTPos; pos++)
@@ -663,7 +662,6 @@ void VASTOscilloscope::updateContent(bool force) {
 			wtposto = wavetable->getMultiSelectBegin();
 			numPos = wtposfrom - wtposto + 1;
 		}
-		myProcessor->m_pVASTXperience.m_Poly.m_OscBank[l_oscillatorBank].mSharedPtrSoftFadeLock.exit();
 		//**lock
 
 		float xoffset = 0.f;
@@ -970,7 +968,7 @@ void VASTOscilloscope::mouseDrag(const MouseEvent &e) { // show value
 		m_wtselend = (m_wtselend >(C_WAVE_TABLE_SIZE - 1)) ? C_WAVE_TABLE_SIZE - 1 : m_wtselend;
 		m_wtselend = m_wtselend < 0 ? 0 : m_wtselend;
 
-		std::thread edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::DrawConnect, curvy, /*myWtEditor->getWtPos(), myWtEditor->getWtPos(),*/ m_wtselstart, m_wtselend, myWtEditor, m_val1, m_val2, nullptr, true); //connect value 0?
+		VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedEditorFunction, EditorFunction::DrawConnect, curvy, /*myWtEditor->getWtPos(), myWtEditor->getWtPos(),*/ m_wtselstart, m_wtselend, myWtEditor, m_val1, m_val2, nullptr, true); //connect value 0?
 		edit_thread.detach();
 	}
 	else { //draw mode free
@@ -987,7 +985,7 @@ void VASTOscilloscope::mouseDrag(const MouseEvent &e) { // show value
 		Point<float> lDragTo((float(end) / float(getWidth())) * (C_WAVE_TABLE_SIZE - 1) , ((1 - (fromScreenCoordinate(Point<float>(end, endy)).getY() / float(getHeight()))) * 2.f) - 1); //dragtopoint to wavetable
 		m_freeHandBuffer.add(lDragTo);
 
-		std::thread edit_thread(&VASTWaveTableEditorComponent::threadedFreehandDraw, /*myWtEditor->getWtPos(), myWtEditor->getWtPos(),*/ myWtEditor, m_freeHandBuffer);
+		VASTDoNow edit_thread(&VASTWaveTableEditorComponent::threadedFreehandDraw, /*myWtEditor->getWtPos(), myWtEditor->getWtPos(),*/ myWtEditor, m_freeHandBuffer);
 		edit_thread.detach();		
 	}
 }

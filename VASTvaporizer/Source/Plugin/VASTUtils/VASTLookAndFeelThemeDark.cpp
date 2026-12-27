@@ -27,11 +27,11 @@ VASTLookAndFeelThemeDark::VASTLookAndFeelThemeDark(CVASTSettings & set, VASTAudi
 	mFontSizeFactor = 0.85f;	
 	setUIFontSize(0);
 
-	myDefaultFontRegular = m_Set->getCustomFont(CVASTSettings::customFonts::TradeGothicLT);
+	myDefaultFontRegular = m_Set->getCustomFont(CVASTSettings::customFonts::LibreFranklin);
 	myDefaultFontRegular.setDefaultMinimumHorizontalScaleFactor(1.0);
 	myDefaultFontRegular.setSizeAndStyle(12.f, myDefaultFontBold.getStyleFlags(), 1.0f, 0.0f); // no squashing, no kerning
 
-	myDefaultFontBold = m_Set->getCustomFont(CVASTSettings::customFonts::TradeGothicLTBold);
+	myDefaultFontBold = m_Set->getCustomFont(CVASTSettings::customFonts::LibreFranklinBold);
 	myDefaultFontBold.setDefaultMinimumHorizontalScaleFactor(1.0);
 	myDefaultFontBold.setSizeAndStyle(12.f, myDefaultFontBold.getStyleFlags(), 1.0f, 0.0f); // no squashing, no kerning
 	

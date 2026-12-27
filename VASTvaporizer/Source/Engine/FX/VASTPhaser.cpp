@@ -187,10 +187,9 @@ void CVASTPhaser::updateLFOFreq() {
 void CVASTPhaser::prepareToPlay(double , int samplesPerBlock) {
 	m_iExpectedSamplesPerBlock = samplesPerBlock;
 	//m_iSampleRate is set in useOversampling
-	if (m_bOversampling)
-		m_fBuffer.setSize(2, samplesPerBlock * C_OVERSAMPLING_RATIO, false, false, false);
-	else
-		m_fBuffer.setSize(2, samplesPerBlock, false, false, false);
+	m_fBuffer.setSize(2, samplesPerBlock * C_OVERSAMPLING_RATIO, false, false, true); //room for both
+	if (!m_bOversampling)
+		m_fBuffer.setSize(2, samplesPerBlock, false, false, true);
 
 	const double smoothTime = 0.02;  //check 1e-3?
 	m_fPhaserWidth_smoothed.reset(m_iSampleRate, smoothTime);
@@ -202,20 +201,23 @@ void CVASTPhaser::prepareToPlay(double , int samplesPerBlock) {
 
 	numFiltersPerChannel = c_paramNumFilters;
 
-	filters.clear();
-	for (int i = 0; i < 2 * numFiltersPerChannel; ++i) {
-		filters.add(new Filter());
+	if (filters.isEmpty())
+		for (int i = 0; i < 2 * numFiltersPerChannel; ++i)
+			filters.add(new Filter());
+	for (auto* filter : filters) {
+		filter->reset();
 	}
 
-	filteredOutputs.clear();
-	for (int i = 0; i < 2; ++i)
-		filteredOutputs.add(0.0f);
+	filteredOutputs.resize(2);
+	filteredOutputs.fill(0.0f);
 
 	sampleCountToUpdateFilters = 0;
 	updateFiltersInterval = 32;
 	inverseSampleRate = 1.0f / (float)m_iSampleRate;
 
 	updateLFOFreq();
+	m_LFO.init(); //from the start of its wave
+	m_LFO.restartPhase();
 	m_LFO.updateMainVariables(m_iSampleRate, int(*m_uPhaserLFOWave), 1, 1.0, 0, 0); //TODO CHECK
 	m_LFO.startLFOFrequency(*m_fPhaserLFOFreq, -1);
 	reset();
@@ -292,8 +294,8 @@ void CVASTPhaser::processBlock(AudioSampleBuffer& buffer, MidiBuffer& , const in
 		float filtered_right = in_right + lPhaserFeedback * filteredOutputs[1];
 
 		for (int i = 0; i < c_paramNumFilters; ++i) {
-			filtered_left = filters[i]->processSingleSampleRaw(filtered_left);
-			filtered_right = filters[c_paramNumFilters + i]->processSingleSampleRaw(filtered_right);
+			filtered_left = filters[i]->process(filtered_left);
+			filtered_right = filters[c_paramNumFilters + i]->process(filtered_right);
 		}
 
 		filteredOutputs.set(0, filtered_left);

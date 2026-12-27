@@ -10,6 +10,7 @@ Global settings for AUDIO THREAD!
 #include "VASTPluginConstants.h"
 #include "Utils/VASTSynthfunctions.h"
 #include "Utils/VASTFFTSingletonFactory.h"
+#include "Utils/VASTTablePool.h"
 #include "VASTParamState.h"
 #include "VASTMSEGData.h"
 #include "VASTARPData.h"
@@ -29,7 +30,6 @@ public:
     std::atomic<bool> msegUsed[5] = { false, false, false, false, false };
 	std::atomic<bool> lfoUsed[5] = { false, false, false };
     std::atomic<bool> stepSeqUsed[3] = { false, false, false };
-	ReadWriteLock mReadWriteLock; // the central mutex that shall prevent reads during buffer resize
 
 	//per voice
 	OwnedArray<AudioSampleBuffer> MSEGBuffer[5]; //[mseg][voice]
@@ -73,7 +73,6 @@ public:
 	}
 
 	void init() {
-		const ScopedWriteLock myScopedLock(mReadWriteLock);
 		int initSize = 16;
 
 		//per voice
@@ -161,7 +160,6 @@ public:
 	}
 
 	void resize(int numSamples, bool dontFreeMem) { //dontFreeMem false means 20% additional no-op time
-		const ScopedWriteLock myScopedLock(mReadWriteLock);
 
 		bool doResize = false;
 		if (numSamples > m_numSamplesReal) {
@@ -369,6 +367,7 @@ public:
 	float mInputEnvelope = 0.0;
 
 	int _gettimeofday(struct timeval *tv); //for note stealing
+	double m_playedSeconds = 1000000.0; //the clock of the notes counts samples, so it is right offline too
 	
 	// Global 
 	std::atomic<int> m_nSampleRate = 44100; //standard
@@ -442,19 +441,26 @@ public:
 	int m_oldestPlayingKeyDown = -1; //copied here - for display only
 
 	VASTFFTSingletonFactory fftSingletonFactory;
+#if VAST_HEADLESS
+	VASTTablePool m_tablePool { 2048 };
+#else
+	VASTTablePool m_tablePool { 64 }; //the editor's processor never plays
+#endif
 	int m_sWaveTableID = 0; 
 
 	float getFrequencyFactorFromLUT(float octave);
 
-	void setTuning(String tuningFile);
+	void setTuning(const String& tuning);
 	TUN::CSingleScale m_scale;
     
     float m_whiteNoiseBuffer[C_MAX_SAMPLE_RATE * 3]; //3 seconds at highest rate
 	
-	enum class customFonts{ OpenSans, OpenSansBold, AlteHaasGrotesk, AlteHaasGroteskBold, SFUIDisplayRegular, SFUIDisplayBold, TradeGothicLT, TradeGothicLTBold };
+#if ! VAST_HEADLESS
+	enum class customFonts{ OpenSans, OpenSansBold, Arimo, ArimoBold, InterRegular, InterBold, LibreFranklin, LibreFranklinBold };
 	Font customFontBuffer[8];
 	void loadCustomFonts();
 	Font getCustomFont(CVASTSettings::customFonts customFont);
+#endif
 	void qFilterCoefficientsInitTables();
 
 	float table_pitch alignas(16)[512];

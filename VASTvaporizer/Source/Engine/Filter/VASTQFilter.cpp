@@ -1,3 +1,4 @@
+// The filters SVF*, IIR*, LPMOOG, SNH, COMB and the waveshapers are from Surge (GPL-3.0, https://github.com/surge-synthesizer/surge)
 #include "VASTQFilter.h"
 //#include "VASTQFilterProcess.h"
 //#include "VASTQFilterStep.h"
@@ -21,6 +22,13 @@ float sinctable1X alignas(16)[(FIRipol_M + 1) * FIRipol_N];
 short sinctableI16 alignas(16)[(FIRipol_M + 1) * FIRipolI16_N];
 
 JUCE_BEGIN_IGNORE_WARNINGS_GCC_LIKE("-Wconversion")
+
+//made once: as literals they would become Strings on the audio thread
+static const String c_idCombFrequOffset("m_fCombFrequOffset");
+static const String c_idCombLevel("m_fCombLevel");
+static const String c_idCombDryWet("m_fCombDryWet");
+static const String c_idCombDrive("m_fCombDrive");
+static const String c_idCombGain("m_fCombGain");
 JUCE_BEGIN_IGNORE_WARNINGS_MSVC(4244 4267) //C4244 conversion from 'type1' to 'type2', possible loss of data //C4267 conversion
 
 double VASTQFilter::shafted_tanh(double x)
@@ -352,13 +360,13 @@ int VASTQFilter::processBlock(OwnedArray<VASTSynthesiserVoice>* voices, modMatri
 				voiceNo++;
 				if (voiceNo >= (*voices).size()) {
 					vassertfalse; //error state - thread problem
-					continue;
+					break;
 				}
 				voice = (*voices)[voiceNo];
 				CVASTSingleNote* note = dynamic_cast<CVASTSingleNote*>(voice);
 				if (note == nullptr) {
 					vassertfalse; //error state - thread problem
-					continue;
+					break;
 				}
 				vcf = note->m_VCF[filter];
 				bool bPlayiningInRange = note->isPlayingInRange(startSample, numSamples); //requires that mseg is processed before!
@@ -446,17 +454,15 @@ int VASTQFilter::processBlock(OwnedArray<VASTSynthesiserVoice>* voices, modMatri
 				calcFilterCoefficients(isUI, ftype, fsubtype, ftype2, fsubtype2, ftype3, fsubtype3, fOsFactor, fVCFEnvelopeMod, cutoff1, resonance1, scale1, cutoff2, resonance2, scale2, cutoff3, resonance3, scale3, m_Set->m_nSampleRate, &vcf->m_filterCoefficientMaker[0], &vcf->m_filterCoefficientMaker[1]);
 
 				if ((ftype == fut_vastcomb) || (ftype == fut_vastscream)) { //legacy
-					vcf->m_combFilter.parameterChanged("m_fCombFrequOffset", cutoff1, vcf->m_bSmoothersTakeNextValue, (c_blocksize_q * fOsFactor * 4) - 1); //50..18000
-					vcf->m_combFilter.parameterChanged("m_fCombLevel", scale1, vcf->m_bSmoothersTakeNextValue, (c_blocksize_q * fOsFactor * 4) - 1); //70 .. 100 
+					vcf->m_combFilter.parameterChanged(c_idCombFrequOffset, cutoff1, vcf->m_bSmoothersTakeNextValue, (c_blocksize_q * fOsFactor * 4) - 1); //50..18000
+					vcf->m_combFilter.parameterChanged(c_idCombLevel, scale1, vcf->m_bSmoothersTakeNextValue, (c_blocksize_q * fOsFactor * 4) - 1); //70 .. 100 
 					if (ftype == fut_vastscream) {
 						vcf->m_ladderFilter1.setCutoffFrequencyHz(cutoff2); //is smoothed
 						vcf->m_ladderFilter1.setResonance(resonance2); //is smoothed
 					}
 				}
 				else if (ftype == fut_vastkrg12) { //legacy
-					vcf->m_TFHPF_dFc = cutoff1;
-					vcf->m_TFHPF_dK = resonance1; //should be (0..2.f)
-					vcf->m_TFHPF_dSaturation = scale1; //should be 1.0f..1.5f  - only used for for NLP
+					vcf->m_highpass.set(cutoff1, resonance1, scale1); // resonance (0..2.f), scale 1.0f..1.5f
 				}
 				else {
 					vcf->m_filterCoefficientMaker[0].MakeCoeffs(cutoff1, resonance1, ftype, fsubtype, scale1); //Filter A
@@ -1426,13 +1432,13 @@ int VASTQFilter::processQFilter(dsp::AudioBlock<float> filterBlock, sRoutingBuff
 				voiceNo++;
 				if (voiceNo >= (*voices).size()) {
 					vassertfalse; //error state - thread problem
-					continue;
+					break;
 				}
 				voice = (*voices)[voiceNo];
 				CVASTSingleNote* note = dynamic_cast<CVASTSingleNote*>(voice);
 				if (note == nullptr) {
 					vassertfalse; //error state - thread problem
-					continue;
+					break;
 				}
 				vcf = note->m_VCF[filter];
 				bool bPlayiningInRange = note->isPlayingInRange(startSample, numSamples); //requires that mseg is processed before!
@@ -1607,7 +1613,9 @@ int VASTQFilter::processQFilter(dsp::AudioBlock<float> filterBlock, sRoutingBuff
 void VASTQFilter::ProcessLegacy(dsp::AudioBlock<float> filterBlock, sRoutingBuffers* routingBuffers, int numSamples, int startSample, int ftype, int fsubtype, int ftype2, int fsubtype2, int ftype3, int fsubtype3, int fws, int osFactor, OwnedArray<VASTSynthesiserVoice>* voices, int filter, float gain, float drive, float feedback, bool isUI, bool hasNextFilter, CVASTVcf* uiVCF, bool warmup) {
 	int filterBlocksize = numSamples; //??
 	
-	AudioSampleBuffer inBufferUp(2, numSamples * osFactor); //the on in vcf not needed anymore?
+	alignas(16) float upLeft[c_blocksize_q * 4], upRight[c_blocksize_q * 4];
+	float* up[] = { upLeft, upRight };
+	jassert(numSamples * osFactor <= c_blocksize_q * 4);
 
 	CVASTVcf* vcf;	
 	bool complete = false;
@@ -1624,13 +1632,13 @@ void VASTQFilter::ProcessLegacy(dsp::AudioBlock<float> filterBlock, sRoutingBuff
 			voiceNo++;
 			if (voiceNo >= (*voices).size()) {
 				vassertfalse; //error state - thread problem
-				continue;
+				break;
 			}
 			voice = (*voices)[voiceNo];
 			CVASTSingleNote* note = dynamic_cast<CVASTSingleNote*>(voice);
 			if (note == nullptr) {
 				vassertfalse; //error state - thread problem
-				continue;
+				break;
 			}
 
 			vcf = note->m_VCF[filter];
@@ -1651,12 +1659,12 @@ void VASTQFilter::ProcessLegacy(dsp::AudioBlock<float> filterBlock, sRoutingBuff
 
 			if ((ftype == fut_vastcomb) || (ftype == fut_vastscream)) {
 				//upsample
-				dsp::AudioBlock<float> inBlockUp = dsp::AudioBlock<float>(inBufferUp);
+				dsp::AudioBlock<float> inBlockUp(up, 2, size_t(numSamples * osFactor));
 				vcf->m_Oversampler.upsampleAudioBuffer4(inBlock, inBlockUp, filterBlocksize); //only 4 as oversampling??
 
-				vcf->m_combFilter.parameterChanged("m_fCombDryWet", 100.f, true, (filterBlocksize * osFactor) - 1); //0 .. 100
-				vcf->m_combFilter.parameterChanged("m_fCombDrive", drive, vcf->m_bSmoothersTakeNextValue, (filterBlocksize * osFactor) - 1); //-20 .. 20 //m_bSmoothersTakeNextValue??
-				vcf->m_combFilter.parameterChanged("m_fCombGain", gain, vcf->m_bSmoothersTakeNextValue, (filterBlocksize * osFactor) - 1); //0..200  //m_bSmoothersTakeNextValue??
+				vcf->m_combFilter.parameterChanged(c_idCombDryWet, 100.f, true, (filterBlocksize * osFactor) - 1); //0 .. 100
+				vcf->m_combFilter.parameterChanged(c_idCombDrive, drive, vcf->m_bSmoothersTakeNextValue, (filterBlocksize * osFactor) - 1); //-20 .. 20 //m_bSmoothersTakeNextValue??
+				vcf->m_combFilter.parameterChanged(c_idCombGain, gain, vcf->m_bSmoothersTakeNextValue, (filterBlocksize * osFactor) - 1); //0..200  //m_bSmoothersTakeNextValue??
 
 				//process
 				if (ftype == fut_vastscream) {
@@ -1671,21 +1679,12 @@ void VASTQFilter::ProcessLegacy(dsp::AudioBlock<float> filterBlock, sRoutingBuff
 			}
 			else { 
 				if (ftype == fut_vastkrg12) {	
-					//if (fsubtype == st_vastkrg12sat)
-					vcf->m_TFHPF_uNonLinearProcessing = vcf->ON; //causes aliasing	
-					//else
-						//vcf->m_TFHPF_uNonLinearProcessing = vcf->OFF; 
-					vcf->KorgThreeFiveHPFmkIIupdateFilters();
-					for (int i = 0; i < numSamples; i++) {
-						double lFilterIn[2]{ inBlock.getSample(0, i), inBlock.getSample(1, i) };
-						double fOut[2]{ 0, 0 };
-						//do filter
-						vcf->KorgThreeFiveHPFmkIIdoFilter(lFilterIn, fOut);
-						if (!warmup) {
-							inBlock.setSample(0, i, fOut[0]);
-							inBlock.setSample(1, i, fOut[1]);
+					for (int i = 0; i < numSamples; i++)
+						for (int channel = 0; channel < 2; channel++) {
+							const float filtered = vcf->m_highpass.process(channel, inBlock.getSample(channel, i));
+							if (!warmup)
+								inBlock.setSample(channel, i, filtered);
 						}
-					}
 				}
 				else
 					vassertfalse;
@@ -2483,7 +2482,7 @@ __m128 VASTQFilter::DIGI_SSE2(__m128 in, __m128 drive)
 	return _mm_mul_ps(drive, _mm_mul_ps(m16inv, _mm_sub_ps(_mm_cvtepi32_ps(a), mofs)));
 }
 
-#if !_M_X64
+#if !_M_X64 && ! VAST_WCLAP
 __m128 VASTQFilter::DIGI_SSE1(__m128 in, __m128 drive)
 {
 	const __m128 mofs = _mm_set1_ps(0.5f);
@@ -2521,7 +2520,7 @@ __m128 VASTQFilter::TANH(__m128 in, __m128 drive)
 	return _mm_max_ps(_mm_min_ps(y, y_max), y_min);
 }
 
-#if !_M_X64
+#if !_M_X64 && ! VAST_WCLAP
 __m128 VASTQFilter::SINUS_SSE1(__m128 in, __m128 drive)
 {
 	const __m128 one = _mm_set1_ps(1.f);

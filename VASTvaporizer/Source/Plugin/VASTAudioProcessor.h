@@ -13,13 +13,15 @@ VAST Dynamics Audio Software (TM)
 #include "VASTPreset/VASTPresetElement.h"
 #include "VASTPreset/VASTPresetData.h"
 #include "VASTVUMeterSource.h"
+#include "VASTEngineGate.h"
 #include <string.h>
 #include <iostream>
 #include <fstream>
-#include <thread>
 #include <vector>
 #include <unordered_map>
+#if ! VAST_HEADLESS
 #include "VASTUtils/VASTLookAndFeel.h"
+#endif
 
 #define MAX_LEN 63
 #define MAX_TRIAL_SECONDS 1200
@@ -135,7 +137,9 @@ public:
 
     //==============================================================================
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
-    void releaseResources() override;
+	void releaseResources() override;
+	void reset() override; //like newly started with the same settings, for the audio thread
+	std::atomic<bool> m_resetPending = false;
 
     void processBlock (AudioSampleBuffer&, MidiBuffer&) override;
 	void processBlockBypassed(AudioBuffer<float>& buffer, MidiBuffer& midiMessages) override;
@@ -232,7 +236,9 @@ public:
 	void getCurrentProgramStateInformation(juce::MemoryBlock &destData) override; //preset
     void setStateInformation (const void* data, int sizeInBytes) override; //bank
 	void setCurrentProgramStateInformation(const void *data, int sizeInBytes) override;
-	void addChunkTreeState(ValueTree* treeState);
+	void addChunkTreeState(ValueTree* treeState, bool withAudioData = true); //audio data: wavetables and sample
+	ValueTree getSoundSettings() const; //of the settings those that change the sound
+	void setSoundSettings(const ValueTree& tree);
 
 	bool isLicensed();
 	String getLicenseText();
@@ -266,6 +272,20 @@ public:
 	std::multimap<int, String> m_mapModdestToParameterName; //fast: hashed //declare before vastxperience
 	std::map<String, int> m_mapParameterNameToModdest; //declare before vastxperience	
 
+	//--------------------------------------------------------------------------------------------------------------------
+	//audio thread and main thread, see VASTEngineGate.h
+	VASTEngineGate m_gate;
+	OwnedArray<VASTParameterRelay> m_parameterRelays; //declare before parameterState
+	std::atomic<bool> m_parametersPending = false;
+	bool m_isLoading = false; //only with the gate: parameterChanged leaves the engine to the load that follows
+	void applyPendingParameters(); //with the gate
+	bool needsMainThread(); //audio thread: something waits for runMainThread
+	void runMainThread();
+	std::atomic<int> m_requestedProgram = -1; //MIDI program change
+	std::atomic<int> m_learnedController = -1; //MIDI learn
+	std::atomic<bool> m_oldWavetablesPending = false;
+	int m_samplesSinceCleaning = 0;
+
     UndoManager m_undoManager {3000, 30}; //declare before parameterState
 	AudioProcessorValueTreeState m_parameterState; //declare before vastxperience
 	
@@ -285,6 +305,7 @@ public:
 	String m_UserWavetableRootFolder; // root folder for user presets - read from config file, set in preset component
 	String m_UserWavRootFolder; // root folder for user presets - read from config file, set in preset component
 	String m_UserTuningFile; // AnaMArk .tun tuning file 
+	String m_UserTuning; //its contents
 	bool m_disableOpenGLGFX = false; // settings
 
 	int m_iUserTargetPluginWidth = 0;
@@ -306,6 +327,7 @@ public:
 	void setModWheelPermaLink(int permalink);
 	int getModWheelPermaLink() const;
 	void setUserTuningFile(String filename);
+	void setUserTuning(const String& filename, const String& contents);
 	
 	void setBendRange(int bendRange);
 	int getBendRange() const;
@@ -333,22 +355,20 @@ public:
 	int autoParamGetDestination(String parametername);
 	String autoDestinationGetParam(int modmatdest);
 	
-	static void passTreeToAudioThread(ValueTree tree, bool externalRepresentation, VASTPresetElement preset, int index, VASTAudioProcessor* processor, bool isSeparateThread, bool initOnly);
-	std::atomic<bool> m_bAudioThreadStarted = false;
-	std::atomic<bool> m_bAudioThreadCurrentlyRunning = false;
+	bool applyPatchTree(ValueTree tree, bool externalRepresentation, VASTPresetElement preset, int index, bool initOnly);
 	//std::atomic<bool> m_bCreateCachedVASTEditorDelayed = false;
 
 	bool lockedAndSafeToDoDeallocatios();
 
-	void registerThread();
-	void unregisterThread();
 	bool readSettingsFromFile();
 	int m_loadedPresetIndexCount = 0;
 	int m_activeLookAndFeel = 3; //new default: dark
 	int m_uiFontSize = 0; //default 100%
+#if ! VAST_HEADLESS
 	void initLookAndFeels();
 	OwnedArray<VASTLookAndFeel> vastLookAndFeels; 
 	VASTLookAndFeel* getCurrentVASTLookAndFeel();
+#endif
 
 	void dumpBuffers();
 	void dumpBuffersFlush();
@@ -377,8 +397,6 @@ public:
 	String getEncodedIDString(const String& input);
 	char getPlatformPrefix();
 
-	bool m_showNewerVersionPopup = false;
-	String m_newerVersionThatIsAvailble = "No newer version";
 	bool readLicense();
 
 	const String shiftHexEncryptString(const String& str);
@@ -390,10 +408,11 @@ public:
 
 	bool isEditorCurrentlyProbablyVisible();
 	atomic<bool> m_editorIsProbablyVisible = false;
-	void registerComponentValueUpdate(String uiComponentName, float lValue);
+	void registerComponentValueUpdate(int iCC, float lValue);
+	String getComponentToUpdate();
 
 	atomic<bool> m_bShallComponentValueUpdate = false;
-	String m_shallComponentUpdate = "";
+	atomic<int> m_shallComponentUpdateController = -1;
 	atomic<float> m_shallComponentUpdateValue = 0.f;
     void toggleKeyboardHoldMode();
     std::atomic<bool> m_keyboardHoldMode = false;
@@ -407,18 +426,12 @@ private:
 	JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(VASTAudioProcessor)
 
     void loadPreset(int index);
-    void registerLoadPreset(int index);
-    int m_presetToLoad = -1;
+	void playBlock(AudioSampleBuffer& buffer, MidiBuffer& midiMessages);
+	void keepMidi(const MidiBuffer& midiMessages);
+	MidiBuffer m_missedMidi, m_midiWithMissed; //of blocks that the gate was closed for
+	bool m_missedTooMuch = false;
     
-	juce::uint32 m_tSetChunkCalled = 0;
-
-	std::string  XOREncrypt(std::string  a_sValue, std::string  a_sKey);
-	std::string  XORDecrypt(std::string  a_sValue, std::string  a_sKey);
-	void convertToASCIIhex(std::string  & output, std::string  & input);
-	void convertASCIIhexToString(std::string  & output, std::string  & input);
   
-	void checkForNewerVersion(String resultString);
-
 	String FloatArrayToString(float* fData, int numFloat);
 	int StringToFloatArray(String sFloatCSV, float* fData, int maxNumFloat);
 	String StringArrayToString(String* sData, int numFloat);
@@ -443,7 +456,6 @@ private:
 	String m_MidiKeyboardCharLayout = "ysxdcvgbhnjmq2w3er5t6z7"; //FL Studio setup			
 	int m_iMidiKeyboardBaseOctave = 4; //FL Studio setup
 
-    std::atomic<bool> m_wasBypassed = false;
     std::atomic<bool> bIsInErrorState = false;
     std::atomic<vastErrorState> iErrorState = vastErrorState::noError;
 
@@ -479,9 +491,6 @@ private:
 
 	VASTVUMeterSource m_meterSource;
 
-	int m_iNumPassTreeThreads = 0;
-	bool getTreeThreadLock();
-    Label safePointerLabel; //for safePointerOnly
 
 	//std::unique_ptr<VASTAudioProcessorEditor> cachedVASTEditor = nullptr;
 };

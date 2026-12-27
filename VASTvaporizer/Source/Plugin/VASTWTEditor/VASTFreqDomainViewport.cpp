@@ -439,7 +439,7 @@ void VASTFreqDomainViewport::adjustFreqDomainReal(int slot, double percentage) {
 		domainBuffer.push_back(domainBufferPos);
 	}
 	bool bClip = (myProcessor->getBinMode() == BinMode::ClipBin);
-	std::thread edit_thread(&VASTFreqDomainViewport::adjustFreqDomainInternalThreaded, domainBuffer, bClip, myWtEditor, myProcessor);
+	VASTDoNow edit_thread(&VASTFreqDomainViewport::adjustFreqDomainInternalThreaded, domainBuffer, bClip, myWtEditor, myProcessor);
 	edit_thread.detach();
 }
 
@@ -524,7 +524,7 @@ void VASTFreqDomainViewport::adjustFreqDomainImag(int slot, double percentage) {
 		domainBuffer.push_back(domainBufferPos);
 	}
 	bool bClip = (myProcessor->getBinMode() == BinMode::ClipBin);
-	std::thread edit_thread(&VASTFreqDomainViewport::adjustFreqDomainInternalThreaded, domainBuffer, bClip, myWtEditor, myProcessor);
+	VASTDoNow edit_thread(&VASTFreqDomainViewport::adjustFreqDomainInternalThreaded, domainBuffer, bClip, myWtEditor, myProcessor);
 	edit_thread.detach();
 }
 
@@ -677,7 +677,7 @@ void VASTFreqDomainViewport::mouseDown(const MouseEvent &e) {
 					domainBuffer.push_back(domainBufferPos);
 				}
 				bool bClip = (myProcessor->getBinMode() == BinMode::ClipBin);
-				std::thread edit_thread(&VASTFreqDomainViewport::adjustFreqDomainInternalThreaded, domainBuffer, bClip, myWtEditor, myProcessor);
+				VASTDoNow edit_thread(&VASTFreqDomainViewport::adjustFreqDomainInternalThreaded, domainBuffer, bClip, myWtEditor, myProcessor);
 				edit_thread.detach();
 			}
 			else if (result == 21) {
@@ -710,7 +710,7 @@ void VASTFreqDomainViewport::mouseDown(const MouseEvent &e) {
 					domainBuffer.push_back(domainBufferPos);
 				}
 				bool bClip = (myProcessor->getBinMode() == BinMode::ClipBin);
-				std::thread edit_thread(&VASTFreqDomainViewport::adjustFreqDomainInternalThreaded, domainBuffer, bClip, myWtEditor, myProcessor);
+				VASTDoNow edit_thread(&VASTFreqDomainViewport::adjustFreqDomainInternalThreaded, domainBuffer, bClip, myWtEditor, myProcessor);
 				edit_thread.detach();
 			}
 		}));

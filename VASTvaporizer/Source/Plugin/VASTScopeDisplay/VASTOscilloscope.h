@@ -64,7 +64,6 @@ public:
 private:
 	//==============================================================================
 	
-	juce::OpenGLContext mOpenGLContext;
 	//juce::OpenGLTexture mBackgroundTexture;
 	//int m_count = -1;
 	bool m_newImageForRepaint = true; //needed?

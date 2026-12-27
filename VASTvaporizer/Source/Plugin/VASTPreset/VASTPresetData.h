@@ -14,7 +14,7 @@
 #include <unordered_map>
 
 class VASTAudioProcessor; //forward declaration
-class VASTPresetData : public Component
+class VASTPresetData
 {
 public:
 	struct sSearchVector {
@@ -36,11 +36,9 @@ public:
 
 	~VASTPresetData();
 
-	static bool isLoadThreadRunning;
-	static void reloadPresetArrayThreaded(Component::SafePointer<VASTPresetData> presetData, VASTAudioProcessor* myProcessor);
-	void swapPresetArraysIfNeeded();
-
-	void reloadPresetArray(bool synchronous);
+	void reloadPresetArray();
+	static std::unique_ptr<XmlDocument> openPreset(const String& internalid); //a file or one that comes with the plugin
+	static File locate(const String& path); //page and module have the user's folder at different places
 	int getNumPresets() const;
 	VASTPresetElement* getPreset(int index);	
 	OwnedArray<VASTPresetElement>& getSearchArray();
@@ -89,6 +87,7 @@ public:
 	StringArray m_programChangeData[4]; //banka-d
 
 private:
+	void readPresetArray();
 	VASTAudioProcessor* myProcessor = nullptr;
 	OwnedArray<VASTPresetElement> m_PresetArray;
 	OwnedArray<VASTPresetElement> m_SearchArray;
@@ -100,14 +99,6 @@ private:
 	StringArray m_usedAuthors;
 	StringArray m_usedCategories;
 	StringArray m_usedTags;
-
-	OwnedArray<VASTPresetElement> swap_PresetArray;
-	StringArray swap_usedAuthors;
-	StringArray swap_usedCategories;
-	StringArray swap_usedTags;
-	std::atomic<bool> m_swapNeeded = false;
-
-	CriticalSection m_arraySwapLock;
 
 	int m_numFavorites[5];
 

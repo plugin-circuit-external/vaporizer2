@@ -542,8 +542,7 @@ bool CVASTOversampler::init() {
 	
 	m_nOversamplingRatioLocal = 1;
 
-	//m_Interpolator.init(m_nOversamplingRatioLocal, m_nIRLength, &m_h_Left[0]);
-	m_Decimator.init(m_nOversamplingRatioLocal, m_nIRLength, &m_h_Left[0]);
+	m_Decimator.init(m_h_Left);
 
 	// flush interp buffers
 	memset(m_pLeftInterpBuffer, 0, C_OVERSAMPLING_RATIO*sizeof(float));
@@ -559,7 +558,6 @@ bool CVASTOversampler::init() {
 bool CVASTOversampler::prepareForPlay()
 {
 	m_nOversamplingRatioLocal = C_OVERSAMPLING_RATIO;
-	//m_Interpolator.reset();
 	m_Decimator.reset();
 	return true;
 }

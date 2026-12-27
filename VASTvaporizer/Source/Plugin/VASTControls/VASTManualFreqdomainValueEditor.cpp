@@ -174,7 +174,7 @@ void VASTManualFreqdomainValueEditor::buttonClicked (juce::Button* buttonThatWas
 			domainBuffer.push_back(domainBufferPos);
 			bool binmode = myProcessor->getBinMode();
 			bool bClip = (binmode == BinMode::ClipBin);
-			std::thread edit_thread(&VASTFreqDomainViewport::adjustFreqDomainInternalThreaded, domainBuffer, bClip, myWtEditor, myProcessor);
+			VASTDoNow edit_thread(&VASTFreqDomainViewport::adjustFreqDomainInternalThreaded, domainBuffer, bClip, myWtEditor, myProcessor);
 			edit_thread.detach();
 		}
 		else

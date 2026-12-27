@@ -2,6 +2,7 @@
 VAST Dynamics
 */
 
+#include "../VASTUtils/VASTIcons.h"
 #include "../../Engine/VASTEngineHeader.h"
 #include "VASTDragMatrix.h"
 #include "../VASTAudioProcessor.h"
@@ -26,9 +27,9 @@ VASTDragMatrix::VASTDragMatrix(VASTAudioProcessorEditor *editor, VASTAudioProces
 	addAndMakeVisible(ddImageButton.get());
 	ddImageButton->setAudioProcessor(*my_processor);
 	ddImageButton->setImages(false, true, true,
-		ImageCache::getFromMemory(VASTHeaderComponent::move_grabber_png, VASTHeaderComponent::move_grabber_pngSize), 1.000f, Colour(0x451c6d2f),
-		ImageCache::getFromMemory(VASTHeaderComponent::move_grabber_png, VASTHeaderComponent::move_grabber_pngSize), 1.000f, Colour(0x00000000),
-		ImageCache::getFromMemory(VASTHeaderComponent::move_grabber_png, VASTHeaderComponent::move_grabber_pngSize), 1.000f, Colour(0x00000000));
+		VASTIcons::getImage(VASTIcons::move_grabber), 1.000f, Colour(0x451c6d2f),
+		VASTIcons::getImage(VASTIcons::move_grabber), 1.000f, Colour(0x00000000),
+		VASTIcons::getImage(VASTIcons::move_grabber), 1.000f, Colour(0x00000000));
 
 
 	String paramID = "";
@@ -106,9 +107,9 @@ void VASTDragMatrix::lookAndFeelChanged() {
 	if (my_processor == nullptr) return;
 	Colour c1 = my_processor->getCurrentVASTLookAndFeel()->findVASTColour(colGroupComponentOutline).withAlpha(1.0f).contrasting(0.5f);
 	ddImageButton->setImages(false, true, true,
-		ImageCache::getFromMemory(VASTHeaderComponent::move_grabber_png, VASTHeaderComponent::move_grabber_pngSize), 1.000f, c1,
-		ImageCache::getFromMemory(VASTHeaderComponent::move_grabber_png, VASTHeaderComponent::move_grabber_pngSize), 1.000f, c1.contrasting(0.3f),
-		ImageCache::getFromMemory(VASTHeaderComponent::move_grabber_png, VASTHeaderComponent::move_grabber_pngSize), 1.000f, c1.contrasting(0.5f));
+		VASTIcons::getImage(VASTIcons::move_grabber), 1.000f, c1,
+		VASTIcons::getImage(VASTIcons::move_grabber), 1.000f, c1.contrasting(0.3f),
+		VASTIcons::getImage(VASTIcons::move_grabber), 1.000f, c1.contrasting(0.5f));
 }
 
 void VASTDragMatrix::paint(Graphics& g)

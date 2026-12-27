@@ -6,51 +6,30 @@ VAST Dynamics Audio Software (TM)
 
 #include "../VASTEngineHeader.h"
 #include "../VASTPluginConstants.h"
-#include "../VASTSettings.h"
 
-// --- BiQuad ---
-// This class can be used alone or as the base class for a derived object
-// Note the virtual destructor, required for proper clean-up of derived
-// classes
-//
-// Implements a single Bi-Quad Structure
-class CBiQuad
+// A second order section in direct form, designed by the bilinear transform
+class CVASTBiQuad
 {
 public:
-	CBiQuad(void);
-	virtual ~CBiQuad(void);
+	enum { LOWPASS, HIGHPASS, BANDPASS, NOTCH, PEAK, LOWSHELF, HIGHSHELF };
+	void calcBiquad(MYUINT type, double frequency, double sampleRate, double q, double peakGain_dB);
+	void copySettingsFrom(const CVASTBiQuad* source);
 
-protected:
-	double m_d_Xz_1; // x z-1 delay element
-	double m_d_Xz_2; // x z-2 delay element
-	double m_d_Yz_1; // y z-1 delay element
-	double m_d_Yz_2; // y z-2 delay element
+	void flushDelays() { m_x1 = m_x2 = m_y1 = m_y2 = 0.0; }
 
-					 // allow other objects to set these directly since we have no cooking
-					 // function or intelligence
+	float doBiQuad(double input) {
+		double output = m_b0 * input + m_b1 * m_x1 + m_b2 * m_x2 - m_a1 * m_y1 - m_a2 * m_y2;
+		if (! (std::fabs(output) >= 1.0e-8)) // also if it is not a number
+			output = 0.0;
+		output = juce::jlimit(-2.0, 2.0, output);
+		m_x2 = m_x1;
+		m_x1 = input;
+		m_y2 = m_y1;
+		m_y1 = output;
+		return float(output);
+	}
 
-public:
-	double m_d_a0;
-	double m_d_a1;
-	double m_d_a2;
-	double m_d_b1;
-	double m_d_b2;
-
-	// flush Delays
-	void flushDelays();
-	// Do the filter: given input xn, calculate output yn and return it
-	float doBiQuad(double d_xn);
-};
-
-// derived class of CBiQuad
-class CVASTBiQuad : public CBiQuad
-{
-public:
-	// constructor/destructor
-	CVASTBiQuad(void);
-	~CVASTBiQuad(void);
-
-	enum{ LOWPASS, HIGHPASS, BANDPASS, NOTCH, PEAK, LOWSHELF, HIGHSHELF };
-	void calcBiquad(MYUINT type, double dFrequency, double dSampleRate, double dQ, double dpeakGain);
-	void copySettingsFrom(CVASTBiQuad *source);
+private:
+	double m_b0 = 0.0, m_b1 = 0.0, m_b2 = 0.0, m_a1 = 0.0, m_a2 = 0.0;
+	double m_x1 = 0.0, m_x2 = 0.0, m_y1 = 0.0, m_y2 = 0.0;
 };

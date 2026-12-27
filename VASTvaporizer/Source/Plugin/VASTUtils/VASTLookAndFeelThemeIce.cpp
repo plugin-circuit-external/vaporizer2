@@ -30,11 +30,11 @@ VASTLookAndFeelThemeIce::VASTLookAndFeelThemeIce(CVASTSettings& set, VASTAudioPr
 	mFontSizeFactor = 0.85f;
 	setUIFontSize(0);
 
-	myDefaultFontRegular = m_Set->getCustomFont(CVASTSettings::customFonts::AlteHaasGrotesk);
+	myDefaultFontRegular = m_Set->getCustomFont(CVASTSettings::customFonts::Arimo);
 	myDefaultFontRegular.setDefaultMinimumHorizontalScaleFactor(1.0);
 	myDefaultFontRegular.setSizeAndStyle(8.f, myDefaultFontBold.getStyleFlags(), 1.0f, 0.0f); // no squashing, no kerning
 
-	myDefaultFontBold = m_Set->getCustomFont(CVASTSettings::customFonts::AlteHaasGroteskBold);
+	myDefaultFontBold = m_Set->getCustomFont(CVASTSettings::customFonts::ArimoBold);
 	myDefaultFontBold.setDefaultMinimumHorizontalScaleFactor(1.0);
 	myDefaultFontBold.setSizeAndStyle(8.f, myDefaultFontBold.getStyleFlags(), 1.0f, 0.0f); // no squashing, no kerning
 	

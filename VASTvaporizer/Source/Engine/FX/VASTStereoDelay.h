@@ -8,8 +8,6 @@ VAST Dynamics Audio Software (TM)
 #include "../VASTPluginConstants.h"
 #include "../VASTSettings.h"
 #include "FXUtils/VASTDelayLineAPF.h"
-#include "FXUtils/VASTDelayLine.h"
-#include "FXUtils/VASTDDLModule.h"
 #include "VASTEffect.h"
 #include "../Filter/VASTBiQuadFilter.h"
 
@@ -44,17 +42,12 @@ public:
 
 	//==============================================================================
 
-	void setMode(MYUINT u);
-	void setDelayRatio(double d);
-
 	void update();
 	bool processAudioFrame(float* pInputBuffer, float* pInputBufferUnfiltered, float* pOutputBuffer, MYUINT uNumInputChannels, MYUINT uNumOutputChannels);
 	
 protected:
 	CDelayLineAPF m_LeftDelay;
 	CDelayLineAPF m_RightDelay;
-	double m_dDelayRatio;	// -0.9 to + 0.9
-	MYUINT m_uMode;
 	enum { cross, pingpong, straight };
 
 private:

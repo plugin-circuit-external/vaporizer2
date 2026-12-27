@@ -152,45 +152,9 @@ void CVASTReverb::releaseResources() {
 
 void CVASTReverb::init() {
 	initParameters();
-
-	// up to 2 seconds predelay
-	m_PreDelay.setSampleRate(m_iSampleRate);
-	m_PreDelay.init(2.0*(m_iSampleRate));
-	
-	// init up to 100 mSec
-	m_InputAPF_1.setSampleRate(m_iSampleRate);
-	m_InputAPF_1.init(0.1*(m_iSampleRate));
-	m_InputAPF_2.setSampleRate(m_iSampleRate);
-	m_InputAPF_2.init(0.1*(m_iSampleRate));
-
-	// 100 mSec each max
-	m_ParallelCF_1.setSampleRate(m_iSampleRate);
-	m_ParallelCF_1.init(0.1*(m_iSampleRate));
-	m_ParallelCF_2.setSampleRate(m_iSampleRate);
-	m_ParallelCF_2.init(0.1*(m_iSampleRate));
-	m_ParallelCF_3.setSampleRate(m_iSampleRate);
-	m_ParallelCF_3.init(0.1*(m_iSampleRate));
-	m_ParallelCF_4.setSampleRate(m_iSampleRate);
-	m_ParallelCF_4.init(0.1*(m_iSampleRate));
-	m_ParallelCF_5.setSampleRate(m_iSampleRate);
-	m_ParallelCF_5.init(0.1*(m_iSampleRate));
-	m_ParallelCF_6.setSampleRate(m_iSampleRate);
-	m_ParallelCF_6.init(0.1*(m_iSampleRate));
-	m_ParallelCF_7.setSampleRate(m_iSampleRate);
-	m_ParallelCF_7.init(0.1*(m_iSampleRate));
-	m_ParallelCF_8.setSampleRate(m_iSampleRate);
-	m_ParallelCF_8.init(0.1*(m_iSampleRate));
-
-	// 100 mSec each max
-	m_OutputAPF_3.setSampleRate(m_iSampleRate);
-	m_OutputAPF_3.init(0.1*(m_iSampleRate));
-	m_OutputAPF_4.setSampleRate(m_iSampleRate);
-	m_OutputAPF_4.init(0.1*(m_iSampleRate));
-
 	reset();
 }
 
-// --- one time init
 void CVASTReverb::prepareToPlay(double , int samplesPerBlock) {
 	m_iExpectedSamplesPerBlock = samplesPerBlock;
 	//m_iSampleRate is set in useOversampling
@@ -215,9 +179,6 @@ void CVASTReverb::prepareToPlay(double , int samplesPerBlock) {
 	m_highCutBiquadR.copySettingsFrom(&m_highCutBiquadL);
 	m_highCutBiquad1.copySettingsFrom(&m_highCutBiquadL);
 
-	m_PreDelay.setSampleRate(m_iSampleRate);
-	m_PreDelay.init(2.0 * m_iSampleRate);
-
 	m_fReverbSize_smoothed.setTargetValue(*m_fReverbSize);
 	m_fSizeMod = *m_fReverbSize;
 	m_fReverbPredelay_smoothed.setTargetValue(*m_fReverbPredelay);
@@ -227,60 +188,8 @@ void CVASTReverb::prepareToPlay(double , int samplesPerBlock) {
 	m_fReverbFeedback_smoothed.setTargetValue(*m_fReverbFeedback);
 	m_fFeedbackMod = *m_fReverbFeedback;
 
-	// init up to 100 mSec
-	m_InputAPF_1.setSampleRate(m_iSampleRate);
-	m_InputAPF_1.init(0.1 * m_iSampleRate);
-	m_InputAPF_2.setSampleRate(m_iSampleRate);
-	m_InputAPF_2.init(0.1 * m_iSampleRate);
+	m_room.allocate(m_iSampleRate);
 
-	// 100 mSec each max
-	m_ParallelCF_1.setSampleRate(m_iSampleRate);
-	m_ParallelCF_1.init(0.1* m_iSampleRate);
-	m_ParallelCF_2.setSampleRate(m_iSampleRate);
-	m_ParallelCF_2.init(0.1* m_iSampleRate);
-	m_ParallelCF_3.setSampleRate(m_iSampleRate);
-	m_ParallelCF_3.init(0.1 * m_iSampleRate);
-	m_ParallelCF_4.setSampleRate(m_iSampleRate);
-	m_ParallelCF_4.init(0.1 * m_iSampleRate);
-	m_ParallelCF_5.setSampleRate(m_iSampleRate);
-	m_ParallelCF_5.init(0.1 * m_iSampleRate);
-	m_ParallelCF_6.setSampleRate(m_iSampleRate);
-	m_ParallelCF_6.init(0.1 * m_iSampleRate);
-	m_ParallelCF_7.setSampleRate(m_iSampleRate);
-	m_ParallelCF_7.init(0.1 * m_iSampleRate);
-	m_ParallelCF_8.setSampleRate(m_iSampleRate);
-	m_ParallelCF_8.init(0.1 * m_iSampleRate);
-
-	// 100 mSec each max
-	m_OutputAPF_3.setSampleRate(m_iSampleRate);
-	m_OutputAPF_3.init(0.1*(m_iSampleRate));
-	m_OutputAPF_4.setSampleRate(m_iSampleRate);
-	m_OutputAPF_4.init(0.1*(m_iSampleRate));
-
-	/*
-	// up to 2 seconds predelay
-	m_PreDelay.setSampleRate(m_iSampleRate);
-
-	// init up to 100 mSec
-	m_InputAPF_1.setSampleRate(m_iSampleRate);
-	m_InputAPF_2.setSampleRate(m_iSampleRate);
-
-	// 100 mSec each max
-	m_ParallelCF_1.setSampleRate(m_iSampleRate);
-	m_ParallelCF_2.setSampleRate(m_iSampleRate);
-	m_ParallelCF_3.setSampleRate(m_iSampleRate);
-	m_ParallelCF_4.setSampleRate(m_iSampleRate);
-	m_ParallelCF_5.setSampleRate(m_iSampleRate);
-	m_ParallelCF_6.setSampleRate(m_iSampleRate);
-	m_ParallelCF_7.setSampleRate(m_iSampleRate);
-	m_ParallelCF_8.setSampleRate(m_iSampleRate);
-
-	// 100 mSec each max
-	m_OutputAPF_3.setSampleRate(m_iSampleRate);
-	m_OutputAPF_4.setSampleRate(m_iSampleRate);
-	*/ 
-
-	//Plate
 	reset(); //CHECK NEW
 	m_plateReverb.setSampleRate(m_iSampleRate);
 
@@ -299,30 +208,8 @@ void CVASTReverb::prepareToPlay(double , int samplesPerBlock) {
 	
 }
 
-void CVASTReverb::reset() { //called when switch toggled
-	// flush buffers
-	m_InputLPF.init();
-	m_DampingLPF1.init();
-	m_DampingLPF2.init();
-
-	// Call all delay resets
-	m_PreDelay.resetDelay();
-	m_InputAPF_1.resetDelay();
-	m_InputAPF_2.resetDelay();
-
-	m_ParallelCF_1.resetDelay();
-	m_ParallelCF_2.resetDelay();
-	m_ParallelCF_3.resetDelay();
-	m_ParallelCF_4.resetDelay();
-	m_ParallelCF_5.resetDelay();
-	m_ParallelCF_6.resetDelay();
-	m_ParallelCF_7.resetDelay();
-	m_ParallelCF_8.resetDelay();
-
-	m_OutputAPF_3.resetDelay();
-	m_OutputAPF_4.resetDelay();
-
-//Plate
+void CVASTReverb::reset() {
+	m_room.reset();
 	m_plateReverb.reset();
 	m_plateReverb.setParameter(MVerb<float>::SIZE, 1.0f);
 
@@ -342,76 +229,7 @@ void CVASTReverb::reset() { //called when switch toggled
 }
 
 void CVASTReverb::updateVariables() {
-
-	//set defaults (no gui yet)
-	//m_fPreDelay_mSec = 40.000000;
-	m_fPreDelayAtten_dB = 0.00f;
-	m_fInputLPF_g = 0.50000f;
-	m_fAPF_1_Delay_mSec = 13.28f;
-	m_fAPF_1_g = 0.700000f;
-	m_fAPF_2_Delay_mSec = 28.129999f;
-	m_fAPF_2_g = - 0.700000f;
-	m_fPComb_1_Delay_mSec = 31.709999f;
-	m_fPComb_2_Delay_mSec = 37.110001f;
-	m_fPComb_3_Delay_mSec = 40.230000f;
-	m_fPComb_4_Delay_mSec = 44.139999f;
-	
-	//m_fLPF2_g2 = 0.10000; //for both
-	m_fLPF2_g2 = m_fDampingMod * 0.01f;
-	
-	m_fAPF_3_Delay_mSec = 9.380000f;
-	m_fAPF_3_g = -0.600000f;
-	m_fPComb_5_Delay_mSec = 30.469999f;
-	m_fPComb_6_Delay_mSec = 33.980000f;
-	m_fPComb_7_Delay_mSec = 41.410000f;
-	m_fPComb_8_Delay_mSec = 42.580002f;
-	m_fAPF_4_Delay_mSec = 11.000000f;
-	m_fAPF_4_g = 0.600000f;
-
-	// Pre-Delay
-	m_PreDelay.setDelay_mSec(m_fPredelayMod); //in ms
-	m_PreDelay.setOutputAttenuation_dB(m_fPreDelayAtten_dB);
-
-	// input diffusion
-	m_InputAPF_1.setDelay_mSec(m_fAPF_1_Delay_mSec);
-	m_InputAPF_1.setAPF_g(m_fAPF_1_g);
-
-	m_InputAPF_2.setDelay_mSec(m_fAPF_2_Delay_mSec);
-	m_InputAPF_2.setAPF_g(m_fAPF_2_g);
-
-	// output diffusion
-	m_OutputAPF_3.setDelay_mSec(m_fAPF_3_Delay_mSec);
-	m_OutputAPF_3.setAPF_g(m_fAPF_3_g);
-
-	m_OutputAPF_4.setDelay_mSec(m_fAPF_4_Delay_mSec);
-	m_OutputAPF_4.setAPF_g(m_fAPF_4_g);
-
-	// Comb Filters
-	// set delays first...
-	m_ParallelCF_1.setDelay_mSec(m_fPComb_1_Delay_mSec);
-	m_ParallelCF_2.setDelay_mSec(m_fPComb_2_Delay_mSec);
-	m_ParallelCF_3.setDelay_mSec(m_fPComb_3_Delay_mSec);
-	m_ParallelCF_4.setDelay_mSec(m_fPComb_4_Delay_mSec);
-	m_ParallelCF_5.setDelay_mSec(m_fPComb_5_Delay_mSec);
-	m_ParallelCF_6.setDelay_mSec(m_fPComb_6_Delay_mSec);
-	m_ParallelCF_7.setDelay_mSec(m_fPComb_7_Delay_mSec);
-	m_ParallelCF_8.setDelay_mSec(m_fPComb_8_Delay_mSec);
-
-	// ...then calcualte comb g's from RT60:
-	m_ParallelCF_1.setComb_g_with_RTSixty(m_fFeedbackMod);
-	m_ParallelCF_2.setComb_g_with_RTSixty(m_fFeedbackMod);
-	m_ParallelCF_3.setComb_g_with_RTSixty(m_fFeedbackMod);
-	m_ParallelCF_4.setComb_g_with_RTSixty(m_fFeedbackMod);
-	m_ParallelCF_5.setComb_g_with_RTSixty(m_fFeedbackMod);
-	m_ParallelCF_6.setComb_g_with_RTSixty(m_fFeedbackMod);
-	m_ParallelCF_7.setComb_g_with_RTSixty(m_fFeedbackMod);
-	m_ParallelCF_8.setComb_g_with_RTSixty(m_fFeedbackMod);
-
-	// LPFs
-	m_DampingLPF1.setLPF_g(m_fLPF2_g2);
-	m_DampingLPF2.setLPF_g(m_fLPF2_g2);
-	m_InputLPF.setLPF_g(m_fInputLPF_g);
-
+	m_room.set(m_fPredelayMod, m_fFeedbackMod, m_fDampingMod * 0.01f);
 	m_plateReverb.setParameter(MVerb<float>::DAMPINGFREQ, (m_fDampingMod * 0.01f));
 	m_plateReverb.setParameter(MVerb<float>::PREDELAY, (m_fPredelayMod / 200.f)); //200?? why??
 	m_plateReverb.setParameter(MVerb<float>::MIX, (m_fSizeMod * 0.01f));
@@ -503,116 +321,19 @@ void CVASTReverb::processBlock(AudioSampleBuffer& buffer, MidiBuffer& , const in
 	}
 }
 
-bool CVASTReverb::processAudioFrame(float* pInputBuffer, float* pOutputBuffer, MYUINT uNumInputChannels, MYUINT uNumOutputChannels, int , float dryWet) {
-	//
-	// Form our input = L + R (if there is a R)
-	//
-	float fInputSample = pInputBuffer[0];
+bool CVASTReverb::processAudioFrame(float* pInputBuffer, float* pOutputBuffer, MYUINT, MYUINT, int , float dryWet) {
+	float input = 0.5f * (pInputBuffer[0] + pInputBuffer[1]);
+	input = m_lowCutBiquad1.doBiQuad(input);
+	input = m_highCutBiquad1.doBiQuad(input);
 
-	//TODO is that mono????
+	float left = 0.f;
+	float right = 0.f;
+	if (! m_bIsOff)
+		m_room.process(input, left, right);
 
-	if (uNumInputChannels == 2)
-	{
-		// mix
-		fInputSample += pInputBuffer[1];
-
-		// attenuate by 0.5
-		fInputSample *= 0.5;
-	}
-	fInputSample = m_lowCutBiquad1.doBiQuad(fInputSample); //do pre filter
-	fInputSample = m_highCutBiquad1.doBiQuad(fInputSample); //do pre filter
-
-	if (m_bIsOff == true) {
-		pOutputBuffer[0] = pInputBuffer[0];
-		// Do RIGHT Channel if there is one
-		if (uNumOutputChannels == 2)
-		{
-			pOutputBuffer[1] = pInputBuffer[1];
-		}
-		return true;
-	}
-
-	// begin the series/parallel signal push
-	// Pre-Delay
-	float fPreDelayOut = 0;
-	m_PreDelay.processAudio(&fInputSample, &fPreDelayOut);
-
-	// Pre-Delay Out -> fAPF_1_Out
-	float fAPF_1_Out = 0;
-	m_InputAPF_1.processAudio(&fPreDelayOut, &fAPF_1_Out);
-
-	// fAPF_1_Out -> fAPF_2_Out
-	float fAPF_2_Out = 0;
-	m_InputAPF_2.processAudio(&fAPF_1_Out, &fAPF_2_Out);
-
-	// fAPF_2_Out -> fInputLPF
-	float fInputLPF = 0;
-	m_InputLPF.processAudio(&fAPF_2_Out, &fInputLPF);
-
-	// comb filter bank
-	// variables for each output
-	float fPC_1_Out = 0;
-	float fPC_2_Out = 0;
-	float fPC_3_Out = 0;
-	float fPC_4_Out = 0;
-	float fPC_5_Out = 0;
-	float fPC_6_Out = 0;
-	float fPC_7_Out = 0;
-	float fPC_8_Out = 0;
-	float fC1_Out = 0;
-	float fC2_Out = 0;
-
-	// fInputLPF -> fPC_1_Out, fPC_2_Out, fPC_3_Out, fPC_4_Out
-	m_ParallelCF_1.processAudio(&fInputLPF, &fPC_1_Out);
-	m_ParallelCF_2.processAudio(&fInputLPF, &fPC_2_Out);
-	m_ParallelCF_3.processAudio(&fInputLPF, &fPC_3_Out);
-	m_ParallelCF_4.processAudio(&fInputLPF, &fPC_4_Out);
-
-	// fInputLPF -> fPC_5_Out, fPC_6_Out, fPC_7_Out, fPC_8_Out
-	m_ParallelCF_5.processAudio(&fInputLPF, &fPC_5_Out);
-	m_ParallelCF_6.processAudio(&fInputLPF, &fPC_6_Out);
-	m_ParallelCF_7.processAudio(&fInputLPF, &fPC_7_Out);
-	m_ParallelCF_8.processAudio(&fInputLPF, &fPC_8_Out);
-
-	// form outputs: note attenuation by 0.25 for each and alternating signs
-	fC1_Out = 0.25*fPC_1_Out - 0.25*fPC_2_Out + 0.25*fPC_3_Out - 0.25*fPC_4_Out;
-	fC2_Out = 0.25*fPC_5_Out - 0.25*fPC_6_Out + 0.25*fPC_7_Out - 0.25*fPC_8_Out;
-
-	// fC1_Out -> fDamping_LPF_1_Out
-	float fDamping_LPF_1_Out = 0;
-	m_DampingLPF1.processAudio(&fC1_Out, &fDamping_LPF_1_Out);
-
-	// fC2_Out -> fDamping_LPF_2_Out
-	float fDamping_LPF_2_Out = 0;
-	m_DampingLPF2.processAudio(&fC2_Out, &fDamping_LPF_2_Out);
-
-	// fDamping_LPF_1_Out -> fAPF_3_Out
-	float fAPF_3_Out = 0;
-	m_OutputAPF_3.processAudio(&fDamping_LPF_1_Out, &fAPF_3_Out);
-
-	// fDamping_LPF_2_Out -> fAPF_4_Out
-	float fAPF_4_Out = 0;
-	m_OutputAPF_4.processAudio(&fDamping_LPF_2_Out, &fAPF_4_Out);
-
-	// form output = (100-Wet)/100*x(n) + (Wet/100)*fAPF_3_Out
-	//pOutputBuffer[0] = ((100.0 - m_Set->m_fWet_pct) / 100.0)*pInputBuffer[0] +
-	//	(m_Set->m_fWet_pct / 100.0)*(fAPF_3_Out);
-	
-	//float lLFOModRev = m_Set->fLFOBuffer[currentFrameOSAdjusted] * m_Set->get0To1ModMatrixMultiplier(CVASTParamState::LFODepth, 1.0, 1.0, currentFrameOSAdjusted, 0, 0); // -1 .. 1 - center 0.0 //TODO check how it Reaches LFO MOD!
-	
-	pOutputBuffer[0] = pInputBuffer[0] + (float(m_iSoftFade) / float(C_MAX_SOFTFADE)) *
-		(dryWet / 100.0) * (m_fSizeMod * 0.01) * (fAPF_3_Out);
-
-	// Do RIGHT Channel if there is one
-	if (uNumOutputChannels == 2)
-	{
-		// form output = (100-Wet)/100*x(n) + (Wet/100)*fAPF_4_Out
-		//pOutputBuffer[1] = ((100.0 - m_Set->m_fWet_pct) / 100.0)*pInputBuffer[1] +
-		//	(m_Set->m_fWet_pct / 100.0)*(fAPF_4_Out);
-		pOutputBuffer[1] = pInputBuffer[1] + (float(m_iSoftFade) / float(C_MAX_SOFTFADE)) * 
-			(dryWet / 100.0) * (m_fSizeMod * 0.01) * (fAPF_4_Out);
-	}
-
+	const float wet = (float(m_iSoftFade) / float(C_MAX_SOFTFADE)) * (dryWet * 0.01f) * (m_fSizeMod * 0.01f);
+	pOutputBuffer[0] = pInputBuffer[0] + wet * left;
+	pOutputBuffer[1] = pInputBuffer[1] + wet * right;
 	return true;
 }
 

@@ -185,10 +185,9 @@ void CVASTFlanger::updateLFOFreq() {
 void CVASTFlanger::prepareToPlay(double sampleRate, int samplesPerBlock) {
 	//m_iSampleRate is set in userOversampling
 	m_iExpectedSamplesPerBlock = samplesPerBlock;
-	if (m_bOversampling)
-		m_fBuffer.setSize(2, samplesPerBlock * C_OVERSAMPLING_RATIO, false, false, false);
-	else
-		m_fBuffer.setSize(2, samplesPerBlock, false, false, false);
+	m_fBuffer.setSize(2, samplesPerBlock * C_OVERSAMPLING_RATIO, false, false, true); //room for both
+	if (!m_bOversampling)
+		m_fBuffer.setSize(2, samplesPerBlock, false, false, true);
 
 	reset();
 	
@@ -206,11 +205,13 @@ void CVASTFlanger::prepareToPlay(double sampleRate, int samplesPerBlock) {
 		delayBufferSamples = 1;
 
 	delayBufferChannels = 2;
-	delayBuffer.setSize(delayBufferChannels, delayBufferSamples, false, false, false);
+	delayBuffer.setSize(delayBufferChannels, delayBufferSamples, false, false, true);
 	delayBuffer.clear();
 
 	delayWritePosition = 0;
 
+	m_LFO.init(); //from the start of its wave
+	m_LFO.restartPhase();
 	m_LFO.updateMainVariables(m_iSampleRate, int(*m_uFlangerLFOWave), 1,  1.0, 0, 0); //TODO CHECK
 	m_LFO.startLFOFrequency(*m_fFlangerLFOFreq, -1);
 	reset();

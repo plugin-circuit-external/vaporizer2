@@ -214,11 +214,14 @@ void CVASTFXBus::prepareToPlay(double sampleRate, int samplesPerBlock) {
 	*/
 
 	//resize buffers
-	m_inBufferOversampled->setSize(2, samplesPerBlock * C_OVERSAMPLING_RATIO, false, false, false); // release memory
-	m_lowbandMono->setSize(1, samplesPerBlock, false, false, false); // release memory
-	m_chainBuffer->setSize(2, samplesPerBlock, false, false, false); // release memory
-	m_chainResult->setSize(2, samplesPerBlock, false, false, false); // release memory
-	m_chainProc->setSize(2, samplesPerBlock, false, false, false); // release memory
+	m_inBufferOversampled->setSize(2, samplesPerBlock * C_OVERSAMPLING_RATIO, false, false, true);
+	m_lowbandMono->setSize(1, samplesPerBlock, false, false, true);
+	m_chainBuffer->setSize(2, samplesPerBlock * C_OVERSAMPLING_RATIO, false, false, true); //room for both
+	m_chainBuffer->setSize(2, samplesPerBlock, false, false, true);
+	m_chainResult->setSize(2, samplesPerBlock * C_OVERSAMPLING_RATIO, false, false, true); //room for both
+	m_chainResult->setSize(2, samplesPerBlock, false, false, true);
+	m_chainProc->setSize(2, samplesPerBlock * C_OVERSAMPLING_RATIO, false, false, true); //room for both
+	m_chainProc->setSize(2, samplesPerBlock, false, false, true);
 	
 	// Multiband processing
 	m_lowPassBiQuadL.flushDelays();
@@ -232,6 +235,10 @@ void CVASTFXBus::prepareToPlay(double sampleRate, int samplesPerBlock) {
 		//effectBus[i]->effectPlugin->useOversampling(m_Set->m_nSampleRate, effectBus[i]->effectPlugin);
 		effectBus[i]->effectPlugin->useOversampling(m_Set->m_nSampleRate, effectBus[i]->needsOversampling);
 		effectBus[i]->effectPlugin->prepareToPlay(m_Set->m_nSampleRate, samplesPerBlock);
+		if (!effectBus[i]->effectPlugin->shallBeOff()) { //in the middle of its fade too
+			effectBus[i]->effectPlugin->m_iSoftFade = 0;
+			effectBus[i]->effectPlugin->m_bIsOff = true;
+		}
 	}	
 }
 
@@ -680,7 +687,7 @@ void CVASTFXBus::setValueTreeState(ValueTree* tree) { //load
 	initSequence();
 
 	//points
-	int numFX = tree->getProperty("numFX");
+	int numFX = jlimit(0, effectBus.size(), (int) tree->getProperty("numFX"));
 	for (int i = 0; i < numFX; i++) {
 		ValueTree subtree = tree->getChildWithName(Identifier("fxSequence" + String(i)));
 		vassert(subtree.isValid());

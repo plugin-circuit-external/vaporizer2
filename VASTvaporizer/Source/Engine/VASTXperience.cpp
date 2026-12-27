@@ -8,7 +8,6 @@ VAST Dynamics Audio Software (TM)
 #include "VASTSampler.h"
 #include "Utils/VASTSynthfunctions.h"
 #include "../Plugin/VASTAudioProcessor.h"
-#include "../Plugin/VASTScopeDisplay/VASTOscilloscopeOGL2D.h"
 #include <string>
 #include <sstream>
 #include <chrono>
@@ -31,7 +30,6 @@ CVASTXperience::CVASTXperience(VASTAudioProcessor* processor) :
 #endif
 #endif
 
-	m_isPreparingForPlay.store(false);
 	my_processor = processor; //in CVASTEffect
 	setEffectName(JucePlugin_Name);
 	m_midiBank.store(0);
@@ -107,9 +105,15 @@ bool CVASTXperience::initializeEngine()
 	//--------------------------------------------------------------------------------
 
 	m_Set.initModMatrix(); //when all parameters are in
-
-	m_BlockProcessing.store(false);
-	m_BlockProcessingIsBlockedSuccessfully.store(false);
+	m_parametersInOrder = getParameters();
+	for (auto* param : m_parametersInOrder) {
+		auto& synth = *m_Poly.getSynthesizer();
+		const String name = param->getName(18);
+		if (name.equalsIgnoreCase("Custom modulator 1")) synth.m_CustomMod1Param = param;
+		if (name.equalsIgnoreCase("Custom modulator 2")) synth.m_CustomMod2Param = param;
+		if (name.equalsIgnoreCase("Custom modulator 3")) synth.m_CustomMod3Param = param;
+		if (name.equalsIgnoreCase("Custom modulator 4")) synth.m_CustomMod4Param = param;
+	}
 
 	///updateVariables(); // this is not really required here
 	m_iFadeOutSamples = 0;
@@ -118,64 +122,35 @@ bool CVASTXperience::initializeEngine()
 	// create buffers
 	m_Set.m_RoutingBuffers.init();
 
-	oscilloscopeRingBuffer.reset(new VASTRingBuffer<GLfloat>(1, 64 * 10)); //just init size
+	oscilloscopeRingBuffer.reset(new VASTRingBuffer<float>(1, 64 * 10)); //just init size
 	VDBG("End InitializeEngine");
 	return true;
 }
 
-bool CVASTXperience::audioProcessLock()
-{
-	if (myProcessor->isAudioThread()) { //no lock if called on AudioThread
-		return true;
-	}
-
-	if (m_BlockProcessing.load()) { //it should not be locked already by another task!
-		vassertfalse;
-		return false;
-	}
-		
-	VDBG("Audio process suspended / locked!");
-	//myProcessor->suspendProcessing(true);
-
-	//const ScopedLock sl(myProcessor->getCallbackLock()); //this is required here but why
-	for (int bank = 0; bank < 4; bank ++)
-		m_Poly.m_OscBank[bank].m_bWavetableSoftfadeStillRendered.store(false);
-	m_BlockProcessing.store(true);
-	m_BlockProcessingIsBlockedSuccessfully.store(false);
-	return true;
-}
-
-bool CVASTXperience::audioProcessUnlock()
-{
-	if (myProcessor->isAudioThread()) { //no lock if called on AudioThread
-		return true;
-	}
-
-	if (!m_BlockProcessing.load()) { //error if not locked!
-		vassertfalse;
-		return false;
-	}
-	//myProcessor->suspendProcessing(false);
-
-	//const ScopedLock sl(myProcessor->getCallbackLock()); //this is required here but why
-	m_BlockProcessing.store(false);
-	m_BlockProcessingIsBlockedSuccessfully.store(false);
-	VDBG("Audio process no longer suspended / unlocked!");
-	return true;
-}
-
-bool CVASTXperience::getBlockProcessingIsBlockedSuccessfully() {
-	//const ScopedLock sl(myProcessor->getCallbackLock()); //this is required here but why
-	return m_BlockProcessingIsBlockedSuccessfully.load();
+bool CVASTXperience::getBlockProcessing() { //loading, parameterChanged leaves the rest to it
+	return myProcessor->m_isLoading;
 }
 
 bool CVASTXperience::nonThreadsafeIsBlockedProcessingInfo() {
-	return m_BlockProcessing.load();
+	return getBlockProcessing();
 }
 
-bool CVASTXperience::getBlockProcessing() {
-	//const ScopedLock sl(myProcessor->getCallbackLock()); //this is required here but why
-	return m_BlockProcessing.load();
+//what allocates and so has to be done on the main thread
+bool CVASTXperience::needsStructuralChange() const {
+	return m_Set.m_uTargetMaxPoly != m_Set.m_uMaxPoly || m_bOversampleBus1_changed || m_bOversampleBus2_changed || m_bOversampleBus3_changed;
+}
+
+void CVASTXperience::makeStructuralChanges() {
+	if (m_Set.m_uTargetMaxPoly != m_Set.m_uMaxPoly) {
+		m_Set.m_uMaxPoly = m_Set.m_uTargetMaxPoly;
+		m_Poly.init();
+	}
+	if (m_bOversampleBus1_changed.exchange(false))
+		m_fxBus1.prepareToPlay(m_Set.m_nSampleRate, m_Set.m_nExpectedSamplesPerBlock);
+	if (m_bOversampleBus2_changed.exchange(false))
+		m_fxBus2.prepareToPlay(m_Set.m_nSampleRate, m_Set.m_nExpectedSamplesPerBlock);
+	if (m_bOversampleBus3_changed.exchange(false))
+		m_fxBus3.prepareToPlay(m_Set.m_nSampleRate, m_Set.m_nExpectedSamplesPerBlock);
 }
 
 /* prepareForPlay()
@@ -183,17 +158,6 @@ Called by the client after Play() is initiated but before audio streams
 */
 bool CVASTXperience::prepareForPlay(double sampleRate, int expectedSamplesPerBlock) {
 	VDBG("Prepare for play called!");
-
-	int waitstate = 0;
-	while (m_isPreparingForPlay.load() == true) {
-		std::this_thread::sleep_for(std::chrono::milliseconds(50));
-		waitstate += 50;
-		if (waitstate > 5000) {
-			VDBG("ERROR! prepareForPlay() -  terminating load process!");
-			return false; //end after 5s waiting time
-		}
-	} //check sleep thread
-	m_isPreparingForPlay.store(true);
 
 	int samplesPerBlock = expectedSamplesPerBlock;
 	
@@ -209,7 +173,17 @@ bool CVASTXperience::prepareForPlay(double sampleRate, int expectedSamplesPerBlo
 
 	m_bOversampleBus1_changed = false;
 	m_bOversampleBus2_changed = false;
-	m_bOversampleBus2_changed = false;
+	m_bOversampleBus3_changed = false;
+	makeStructuralChanges();
+	reset();
+
+	oscilloscopeRingBuffer.reset(new VASTRingBuffer<float>(1, OGL2D_RING_BUFFER_SIZE));
+	return true;
+}
+
+//allocates only when the rate or the block size changed
+void CVASTXperience::reset() {
+	const int samplesPerBlock = m_Set.m_nExpectedSamplesPerBlock;
 
 	//adjust all buffers
 	m_Set.m_RoutingBuffers.resize(samplesPerBlock, false); //false means free memory
@@ -233,11 +207,18 @@ bool CVASTXperience::prepareForPlay(double sampleRate, int expectedSamplesPerBlo
 	m_Set.m_bPpqIsLooping = false;
 	m_Set.m_dPpqPositionOfLastBarStart = 0;
 	
-	oscilloscopeRingBuffer.reset(new VASTRingBuffer<GLfloat>(1, OGL2D_RING_BUFFER_SIZE));
+	m_iFadeInSamples = 2000; //the start of a new one
+	m_bBufferZeroMilliSeconds = 0;
+	fOutRLast = 0;
+	fOutLLast = 0;
+	m_Set.m_fPitchBend = 1.0f;
+	m_Set.m_bPitchBendCenter = true;
+	m_Set.m_uModWheel = 0;
+	m_Set.mInputEnvelope = 0.0;
+	std::fill(std::begin(m_Set.iMPETimbre), std::end(m_Set.iMPETimbre), 0);
+	std::fill(std::begin(m_Set.iAftertouch), std::end(m_Set.iAftertouch), 0);
 
 	m_bLastChainBufferZero = false; //CHECK was false
-	m_isPreparingForPlay.store(false);
-	return true;
 }
 
 void CVASTXperience::beginSoftFade() {
@@ -273,7 +254,10 @@ void CVASTXperience::endSoftFade() {
 		m_Set.m_ARPData.copyDataFrom(m_Set.m_ARPData_changed);
 		m_Set.m_ARPData_changed.clearDirtyFlag();
 	}
+}
 
+void CVASTXperience::applyEdits() { //main thread, with the gate: after changes of the sequencers and the sample
+	endSoftFade();
 	m_Poly.softFadeExchangeSample();
 }
 
@@ -376,19 +360,6 @@ bool CVASTXperience::processAudioBuffer(AudioSampleBuffer& buffer, MidiBuffer& m
     m_Set.m_dPpqBpm = bpm;
     
     //=================================================================================================
-    // Is prepare for play running?
-	if ((m_iFadeOutSamples <= 0) || (m_BlockProcessingIsBlockedSuccessfully.load())) { //check new - wait for fadeout to complete
-		if (m_BlockProcessing.load() == true) {
-			//const ScopedLock sl(myProcessor->getCallbackLock());
-			m_BlockProcessingIsBlockedSuccessfully = true;
-			VDBG("BlockProcessingIsBlockedSuccessfully is true!");
-			buffer.clear();
-			m_iFadeOutSamples = 0;
-			m_iFadeInSamples = 0;
-			return false;
-		}
-	}
-    
     beginSoftFade();
     
     //Hardcore check
@@ -409,27 +380,8 @@ bool CVASTXperience::processAudioBuffer(AudioSampleBuffer& buffer, MidiBuffer& m
         }
     }
     
-	//Dealloacations
-	//===========================================================================================
-	if (m_Set.m_uTargetMaxPoly != m_Set.m_uMaxPoly) {
-		m_Set.m_uMaxPoly = m_Set.m_uTargetMaxPoly;
-		m_Poly.init();
-	}
+	//Dealloacations: see makeStructuralChanges
 
-    if (myProcessor->getActiveEditor() != nullptr) {
-        if (myProcessor->isEditorCurrentlyProbablyVisible()) {
-            for (int bank = 0; bank < 4; bank++) {
-                std::shared_ptr<CVASTWaveTable> l_wavetable;
-                l_wavetable = m_Poly.m_OscBank[bank].getNewSharedSoftFadeWavetable();
-                if (l_wavetable == nullptr) {
-                    l_wavetable = m_Poly.m_OscBank[bank].getWavetablePointer();
-                }
-                if (l_wavetable != nullptr)
-                    l_wavetable->copyUIFXUpdates();
-            }
-        }
-    }
-    
     //===========================================================================================
     //MIDI learn processing
     int samplePosition = 0;    
@@ -440,8 +392,7 @@ bool CVASTXperience::processAudioBuffer(AudioSampleBuffer& buffer, MidiBuffer& m
 		{
 			if (metadata.getMessage().isController()) {
 				if (myProcessor->m_iNowLearningMidiParameter >= 0) {
-					myProcessor->midiParameterLearned(metadata.getMessage().getControllerNumber());
-					myProcessor->requestUIUpdate();
+					myProcessor->m_learnedController.store(metadata.getMessage().getControllerNumber());
 				}
 				else {
 					//check for mapped parameters
@@ -450,11 +401,10 @@ bool CVASTXperience::processAudioBuffer(AudioSampleBuffer& buffer, MidiBuffer& m
 					if (lParamInternal >= 0) {
 						float lValue = metadata.getMessage().getControllerValue() / 127.0f;
 						if (lParamInternal == 9999) { //UI
-							String uiComponentName = myProcessor->midiMappingComponentVariableName(metadata.getMessage().getControllerNumber());
-							myProcessor->registerComponentValueUpdate(uiComponentName, lValue); //UI only parameter that is not in parameter state, e.g. WT functions
+							myProcessor->registerComponentValueUpdate(metadata.getMessage().getControllerNumber(), lValue); //UI only parameter that is not in parameter state, e.g. WT functions
 						}
-						else if (lParamInternal < getParameters().size()) {
-							getParameters()[lParamInternal]->setValueNotifyingHost(lValue);
+						else if (lParamInternal < m_parametersInOrder.size()) {
+							m_parametersInOrder[lParamInternal]->setValueNotifyingHost(lValue);
 						}
 					}
 				}
@@ -564,20 +514,6 @@ bool CVASTXperience::processAudioBuffer(AudioSampleBuffer& buffer, MidiBuffer& m
     m_Set.m_fMasterVolume_smoothed.skip(numFrames - 1);
     
     //=================================================================================================
-    //Check oversampling changes
-    if (m_bOversampleBus1_changed) {
-        m_bOversampleBus1_changed = false;
-        m_fxBus1.prepareToPlay(m_Set.m_nSampleRate, m_Set.m_nExpectedSamplesPerBlock);
-    }
-    if (m_bOversampleBus2_changed) {
-        m_bOversampleBus2_changed = false;
-        m_fxBus2.prepareToPlay(m_Set.m_nSampleRate, m_Set.m_nExpectedSamplesPerBlock);
-    }
-    if (m_bOversampleBus3_changed) {
-        m_bOversampleBus3_changed = false;
-        m_fxBus3.prepareToPlay(m_Set.m_nSampleRate, m_Set.m_nExpectedSamplesPerBlock);
-    }
-    
     //=================================================================================================
     if (buffer.getNumChannels() > 0) {
         m_Set.m_RoutingBuffers.fAudioInputBuffer->copyFrom(0, 0, buffer.getReadPointer(0), numFrames); //MONO only
@@ -771,7 +707,18 @@ bool CVASTXperience::getIsInitDefaults() {
     return m_isInitDefaults.load();
 }
 
-//// called only from GUI THREAD
+//the number at the end of an ID, counted from 0
+static int numberAtTheEnd(const String& parameterID, int limit) {
+	int digit = parameterID.length();
+	while (digit > 0 && CharacterFunctions::isDigit(parameterID[digit - 1]))
+		digit--;
+	int number = 0;
+	for (; digit < parameterID.length(); digit++)
+		number = number * 10 + int(parameterID[digit] - '0');
+	return jlimit(0, limit - 1, number - 1);
+}
+
+//// called on the audio thread or by who holds the gate, see VASTEngineGate.h
 void CVASTXperience::parameterChanged(const String& parameterID, float newValue) {
 	if (myProcessor->initNotCompleted()) return;
 
@@ -784,7 +731,6 @@ void CVASTXperience::parameterChanged(const String& parameterID, float newValue)
 
 	bool l_isBlocked = nonThreadsafeIsBlockedProcessingInfo();
     bool l_isInitDefaults = getIsInitDefaults();
-	const ScopedLock sl(paramChangeLock);
 
 	if (0 == parameterID.compare("m_uPolyMode")) {
 				
@@ -1201,13 +1147,13 @@ void CVASTXperience::parameterChanged(const String& parameterID, float newValue)
 	if (0 == parameterID.compare("m_fOscMorph_OscC")) {
 		for (int i = 0; i < m_Set.m_uMaxPoly; i++)
 			if (m_Poly.m_singleNote[i] != nullptr) //safety check for multiple host threads editing simultaneously
-				m_Poly.m_singleNote[i]->setWTPosSmooth(3); //bank 2
+				m_Poly.m_singleNote[i]->setWTPosSmooth(2); //bank 2
 		return;
 	}
 	if (0 == parameterID.compare("m_fOscMorph_OscD")) {
 		for (int i = 0; i < m_Set.m_uMaxPoly; i++)
 			if (m_Poly.m_singleNote[i] != nullptr) //safety check for multiple host threads editing simultaneously
-				m_Poly.m_singleNote[i]->setWTPosSmooth(4); //bank 3
+				m_Poly.m_singleNote[i]->setWTPosSmooth(3); //bank 3
 		return;
 	}
 	
@@ -1292,7 +1238,7 @@ void CVASTXperience::parameterChanged(const String& parameterID, float newValue)
 
 	// MOD MATRIX
 	if (true == parameterID.startsWith("m_uModMatSrce")) { //starts with!
-		int slot = String(parameterID.removeCharacters("m_uModMatSrce")).getIntValue() - 1;
+		int slot = numberAtTheEnd(parameterID, M_MODMATRIX_MAX_SLOTS);
 		int oldVal = m_Set.modMatrixSlotDest[slot];
         if (!l_isInitDefaults)
             m_Set.modMatrixCalcBuffers();
@@ -1302,7 +1248,7 @@ void CVASTXperience::parameterChanged(const String& parameterID, float newValue)
 	}
 
 	if (true == parameterID.startsWith("m_uModMatDest")) { //starts with!
-		int slot = String(parameterID.removeCharacters("m_uModMatDest")).getIntValue() - 1;		
+		int slot = numberAtTheEnd(parameterID, M_MODMATRIX_MAX_SLOTS);		
 		int oldVal = m_Set.modMatrixSlotDest[slot];
         if (!l_isInitDefaults)
             m_Set.modMatrixCalcBuffers();
@@ -1312,7 +1258,7 @@ void CVASTXperience::parameterChanged(const String& parameterID, float newValue)
 	}
 
 	if (true == parameterID.startsWith("m_fModMatVal")) { //starts with!
-		int slot = String(parameterID.removeCharacters("m_fModMatVal")).getIntValue() - 1;
+		int slot = numberAtTheEnd(parameterID, M_MODMATRIX_MAX_SLOTS);
 		int oldVal = m_Set.modMatrixSlotDest[slot];
         if (!l_isInitDefaults)
             m_Set.modMatrixCalcBuffers();
@@ -1327,7 +1273,7 @@ void CVASTXperience::parameterChanged(const String& parameterID, float newValue)
 	}
 
 	if (true == parameterID.startsWith("m_uModMatPolarity")) { //starts with!
-		int slot = String(parameterID.removeCharacters("m_uModMatPolarity")).getIntValue() - 1;
+		int slot = numberAtTheEnd(parameterID, M_MODMATRIX_MAX_SLOTS);
 		int oldVal = m_Set.modMatrixSlotDest[slot];
         if (!l_isInitDefaults)
             m_Set.modMatrixCalcBuffers();
@@ -1338,7 +1284,7 @@ void CVASTXperience::parameterChanged(const String& parameterID, float newValue)
 
 	//MSEGs
 	if (true == parameterID.startsWith("m_fAttackSteps_MSEG")) {
-		int mseg = String(parameterID.removeCharacters("m_fAttackSteps_MSEG")).getIntValue() - 1;
+		int mseg = numberAtTheEnd(parameterID, 5);
 		if (getBlockProcessing() == false) {	
 			m_Set.m_MSEGData[mseg].setAttackSteps(newValue, &m_Set);
 			m_Set.m_MSEGData_changed[mseg].setAttackSteps(newValue, &m_Set);
@@ -1346,7 +1292,7 @@ void CVASTXperience::parameterChanged(const String& parameterID, float newValue)
 		return;
 	}
 	if (true == parameterID.startsWith("m_fDecaySteps_MSEG")) {
-		int mseg = String(parameterID.removeCharacters("m_fDecaySteps_MSEG")).getIntValue() - 1;
+		int mseg = numberAtTheEnd(parameterID, 5);
 		if (getBlockProcessing() == false) {
 			m_Set.m_MSEGData[mseg].setDecaySteps(newValue, &m_Set);
 			m_Set.m_MSEGData_changed[mseg].setDecaySteps(newValue, &m_Set);
@@ -1354,7 +1300,7 @@ void CVASTXperience::parameterChanged(const String& parameterID, float newValue)
 		return;
 	}
 	if (true == parameterID.startsWith("m_fReleaseSteps_MSEG")) {
-		int mseg = String(parameterID.removeCharacters("m_fReleaseSteps_MSEG")).getIntValue() - 1;
+		int mseg = numberAtTheEnd(parameterID, 5);
 		if (getBlockProcessing() == false) {
 			m_Set.m_MSEGData[mseg].setReleaseSteps(newValue, &m_Set);
 			m_Set.m_MSEGData_changed[mseg].setReleaseSteps(newValue, &m_Set);
@@ -1363,7 +1309,7 @@ void CVASTXperience::parameterChanged(const String& parameterID, float newValue)
 	}
 
 	if (true == parameterID.startsWith("m_bMSEGSynch_MSEG")) {
-		int mseg = String(parameterID.removeCharacters("m_bMSEGSynch_MSEG")).getIntValue() - 1;
+		int mseg = numberAtTheEnd(parameterID, 5);
 		if (getBlockProcessing() == false) {
 			m_Set.m_MSEGData[mseg].setSynch(newValue); //float to bool?
 			m_Set.m_MSEGData_changed[mseg].setSynch(newValue); //float to bool?
@@ -1404,7 +1350,7 @@ void CVASTXperience::parameterChanged(const String& parameterID, float newValue)
 		return;
 	}
 	if (true == parameterID.startsWith("m_uMSEGTimeBeats_MSEG")) {
-		int mseg = String(parameterID.removeCharacters("m_uMSEGTimeBeats_MSEG")).getIntValue() - 1;
+		int mseg = numberAtTheEnd(parameterID, 5);
 		if (getBlockProcessing() == false) {
 			m_Set.m_MSEGData[mseg].setTimeBeats(newValue); //float to int?
 			m_Set.m_MSEGData_changed[mseg].setTimeBeats(newValue); //float to int?
@@ -1423,7 +1369,7 @@ void CVASTXperience::parameterChanged(const String& parameterID, float newValue)
 	}
 
 	if (true == parameterID.startsWith("m_fAttackTime_MSEG")) {
-		int mseg = String(parameterID.removeCharacters("m_fAttackTime_MSEG")).getIntValue() - 1;
+		int mseg = numberAtTheEnd(parameterID, 5);
 		if (getBlockProcessing() == false) {
 			m_Set.m_MSEGData[mseg].setAttackTimeSlider(newValue); // in ms	
 			m_Set.m_MSEGData_changed[mseg].setAttackTimeSlider(newValue); // in ms
@@ -1432,7 +1378,7 @@ void CVASTXperience::parameterChanged(const String& parameterID, float newValue)
 	}
 	
 	if (true == parameterID.startsWith("m_fDecayTime_MSEG")) {
-		int mseg = String(parameterID.removeCharacters("m_fDecayTime_MSEG")).getIntValue() - 1;
+		int mseg = numberAtTheEnd(parameterID, 5);
 		if (getBlockProcessing() == false) {
 			m_Set.m_MSEGData[mseg].setDecayTimeSlider(newValue); // in ms	
 			m_Set.m_MSEGData_changed[mseg].setDecayTimeSlider(newValue); // in ms
@@ -1441,7 +1387,7 @@ void CVASTXperience::parameterChanged(const String& parameterID, float newValue)
 	}
 	
 	if (true == parameterID.startsWith("m_fReleaseTime_MSEG")) {
-		int mseg = String(parameterID.removeCharacters("m_fReleaseTime_MSEG")).getIntValue() - 1;
+		int mseg = numberAtTheEnd(parameterID, 5);
 		if (getBlockProcessing() == false) {
 			m_Set.m_MSEGData[mseg].setReleaseTimeSlider(newValue); // in ms	
 			m_Set.m_MSEGData_changed[mseg].setReleaseTimeSlider(newValue); // in ms
@@ -1450,7 +1396,7 @@ void CVASTXperience::parameterChanged(const String& parameterID, float newValue)
 	}
 	
 	if (true == parameterID.startsWith("m_fSustainLevel_MSEG")) {
-		int mseg = String(parameterID.removeCharacters("m_fSustainLevel_MSEG")).getIntValue() - 1;
+		int mseg = numberAtTheEnd(parameterID, 5);
 		if (getBlockProcessing() == false) {
 			m_Set.m_MSEGData[mseg].setSustainLevelSlider(newValue / 100.f); // 0..1	
 			m_Set.m_MSEGData_changed[mseg].setSustainLevelSlider(newValue / 100.f); // 0..1

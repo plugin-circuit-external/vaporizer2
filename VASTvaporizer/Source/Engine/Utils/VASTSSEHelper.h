@@ -25,8 +25,13 @@ union vec4 {
 	inline vec4(void) {}
 	inline vec4(__m128 val) { sse = val; }
 	inline void horizontal_sum() {
+#if VAST_WCLAP // the same without SSE3: (x + y) + (z + w) in every lane
+		__m128 pairs = _mm_add_ps(_mm_shuffle_ps(sse, sse, _MM_SHUFFLE(2, 0, 2, 0)), _mm_shuffle_ps(sse, sse, _MM_SHUFFLE(3, 1, 3, 1)));
+		sse = _mm_add_ps(_mm_shuffle_ps(pairs, pairs, _MM_SHUFFLE(2, 0, 2, 0)), _mm_shuffle_ps(pairs, pairs, _MM_SHUFFLE(3, 1, 3, 1)));
+#else
 		sse = _mm_hadd_ps(sse, sse);
 		sse = _mm_hadd_ps(sse, sse);
+#endif
 	}
 	inline void operator=(float a) { sse = _mm_load1_ps(&a); }
 	inline void operator=(float *a) { sse = _mm_load_ps(a); }

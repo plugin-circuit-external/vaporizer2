@@ -68,13 +68,12 @@ void VASTSamplerViewport::resized()
 	updateContentAsync();
 	/*
 	//async update
-	std::thread update_thread(&VASTSamplerViewport::threadedUpdate, this);
+	VASTDoNow update_thread(&VASTSamplerViewport::threadedUpdate, this);
 	update_thread.detach();
 	*/
 }
 
 void VASTSamplerViewport::threadedUpdate(VASTSamplerViewport* viewport) {
-	MessageManagerLock mmlock;
 	if (viewport != nullptr)
 		viewport->updateContent(false);
 }

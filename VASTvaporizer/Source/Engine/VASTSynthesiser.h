@@ -286,6 +286,8 @@ public:
 	}
 
 	void initValues();
+	void prepareForPlay(int expectedSamplesPerBlock) { qfilterbuffer.setSize(2, expectedSamplesPerBlock, false, false, true); }
+	void releaseAllKeys(); //the keys that count as held
 
 	//==============================================================================
 	/** Deletes all voices. */
@@ -537,6 +539,7 @@ public:
 	int getLastPlayedVoiceNo() const {
 		return m_newestPlaying;
 	};
+	void setLastPlayedVoiceNo(int voiceNo) { m_newestPlaying = voiceNo; } //the editor's processor never plays
 	int getOldestPlayedVoiceNo() const {
 		return m_oldestPlaying;
 	};
@@ -559,7 +562,6 @@ public:
 protected:
 	//==============================================================================
 	/** This is used to control access to the rendering callback and the note trigger methods. */
-	CriticalSection lock;
 
 	OwnedArray<VASTSynthesiserVoice> voices;
 	ReferenceCountedArray<juce::SynthesiserSound> sounds;
@@ -633,10 +635,13 @@ private:
 	bool shouldStealNotes = true;
 	BigInteger sustainPedalsDown;
 
+public:
+	//for the mod wheel link, set by the processor
 	AudioProcessorParameter* m_CustomMod1Param = nullptr;
 	AudioProcessorParameter* m_CustomMod2Param = nullptr;
 	AudioProcessorParameter* m_CustomMod3Param = nullptr;
 	AudioProcessorParameter* m_CustomMod4Param = nullptr;
+private:
 
 	AudioSampleBuffer qfilterbuffer;
 	std::atomic<int> m_newestPlaying = -1;
