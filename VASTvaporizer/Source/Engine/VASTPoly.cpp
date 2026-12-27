@@ -126,7 +126,7 @@ void CVASTPoly::init() {
 	
 	m_shallInitARP = false;
     
-    m_lastInitPoly = m_Set->m_uMaxPoly;
+    m_lastInitPoly = m_Set->m_uMaxPoly.load();
 }
 
 void CVASTPoly::releaseResources() {
@@ -139,12 +139,22 @@ void CVASTPoly::prepareForPlay() {
 		m_OscBank[bank].prepareForPlay(m_Set->m_nExpectedSamplesPerBlock);
 	}
 	for (int i = 0; i < m_Set->m_uMaxPoly; i++) { //check if things duplicated here
-		if (m_singleNote[i] != nullptr) { //can happen when thread is updating
-			m_singleNote[i]->silence();
+		if (m_singleNote[i] != nullptr) //can happen when thread is updating
 			m_singleNote[i]->prepareForPlay();
-		}
 	}
-	
+	m_OscillatorSynthesizer.prepareForPlay(m_Set->m_nExpectedSamplesPerBlock);
+	m_OscillatorSynthesizer.setCurrentPlaybackSampleRate(m_Set->m_nSampleRate);
+	silence();
+}
+
+void CVASTPoly::silence() {
+	for (int i = 0; i < m_Set->m_uMaxPoly; i++) {
+		if (m_singleNote[i] != nullptr)
+			m_singleNote[i]->silence();
+	}
+	for (auto& bank : m_OscBank) //after the voices, which let go of its tables
+		bank.silence();
+
 	m_ARP_currentARPNoteValues.clear(); //the voices are silent already
 	m_ARP_currentNote = 0;
 	for (auto& lfo : m_global_LFO_Osc)
@@ -175,8 +185,6 @@ void CVASTPoly::prepareForPlay() {
 
 	//Synthesiser
 	m_OscillatorSynthesizer.initValues(); //CHECK TS
-	m_OscillatorSynthesizer.prepareForPlay(m_Set->m_nExpectedSamplesPerBlock);
-	m_OscillatorSynthesizer.setCurrentPlaybackSampleRate(m_Set->m_nSampleRate);
 
 	updateVariables();
 	m_QFilter.updateVariables();

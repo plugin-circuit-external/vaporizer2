@@ -192,13 +192,13 @@ void CVASTStereoDelay::reset()
 }
 
 // --- one time init
-void CVASTStereoDelay::prepareToPlay(double , int samplesPerBlock) {
-	m_iExpectedSamplesPerBlock = samplesPerBlock;
-	//m_iSampleRate is set in useOversampling
-
+void CVASTStereoDelay::allocate(int) { //m_iSampleRate is set in useOversampling
 	// --- set sample rate first	
 	m_LeftDelay.allocate(m_iSampleRate, 5000.0);
 	m_RightDelay.allocate(m_iSampleRate, 5000.0);
+}
+
+void CVASTStereoDelay::restart() {
 	m_LeftDelay.setAPF_g(0.1f);
 	m_RightDelay.setAPF_g(0.1f);
 

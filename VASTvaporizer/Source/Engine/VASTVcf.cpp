@@ -107,13 +107,18 @@ void CVASTVcf::init() { //once
 }
 
 void CVASTVcf::prepareForPlay() { //called on program change
+	m_combFilter.prepareToPlay(m_Set->m_nSampleRate * C_FILTER_OVERSAMPLINGFACTOR, m_Set->m_nExpectedSamplesPerBlock * C_FILTER_OVERSAMPLINGFACTOR); //check
+	restart();
+}
+
+void CVASTVcf::restart() {
 	resetSmoothers();
 
 	//HPF
 	m_highpass.prepare(m_Set->m_nSampleRate);
 	
 	//COMB
-	m_combFilter.prepareToPlay(m_Set->m_nSampleRate * C_FILTER_OVERSAMPLINGFACTOR, m_Set->m_nExpectedSamplesPerBlock * C_FILTER_OVERSAMPLINGFACTOR); //check
+	m_combFilter.restart();
 	m_Oversampler.prepareForPlay();
 
 

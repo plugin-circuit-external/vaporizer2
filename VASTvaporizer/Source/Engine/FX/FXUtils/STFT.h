@@ -116,13 +116,20 @@ private:
 
         inputBufferLength = fftSize;
         inputBuffer.setSize (numChannels, inputBufferLength);
-        inputBuffer.clear();
 
         outputBufferLength = fftSize;
         outputBuffer.setSize (numChannels, outputBufferLength);
-        outputBuffer.clear();
 
         fftWindow.clear (fftSize);
+        restartTransform();
+    }
+
+protected:
+    // Back to a new one's state, for the audio thread too
+    void restartTransform()
+    {
+        inputBuffer.clear();
+        outputBuffer.clear();
         timeDomainBuffer.clear (fftSize);
         frequencyDomainBuffer.clear (fftSize);
 
@@ -130,7 +137,11 @@ private:
         outputBufferWritePosition = 0;
         outputBufferReadPosition = 0;
         samplesSinceLastFFT = 0;
+        if (overlap != 0)
+            outputBufferWritePosition = hopSize % outputBufferLength;
     }
+
+private:
 
     void updateHopSize (const int newOverlap)
     {

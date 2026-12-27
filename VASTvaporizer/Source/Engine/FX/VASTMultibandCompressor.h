@@ -26,7 +26,7 @@ public:
 	void initParameters();
 	void initCompatibilityParameters() override; //new parameters go here
 	void initCompatibilityParameters5() override {}; //new parameters go here
-    void prepareToPlay(double sampleRate, int samplesPerBlock) override;
+    void restart() override;
 	void reset();
     void releaseResources() override;
     void processBlock(AudioSampleBuffer& audioSampleBuffer, MidiBuffer& midiBuffer, const int numSamples) override;

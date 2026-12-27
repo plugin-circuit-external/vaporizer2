@@ -32,7 +32,8 @@ public:
 	CVASTVcf(CVASTSettings& set, MYUINT voiceNo, MYUINT filterNo, bool isUI);
 	virtual ~CVASTVcf();
 	void init();
-	void prepareForPlay();
+	void prepareForPlay(); //main thread
+	void restart(); //for the audio thread too
 
 	//void processBlock(dsp::AudioBlock<float> filterBlock, modMatrixInputState* matrixInputState, sRoutingBuffers& routingBuffers, int startSample, int numSamples, bool isUI);
 

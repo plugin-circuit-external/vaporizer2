@@ -182,13 +182,21 @@ void CVASTFlanger::updateLFOFreq() {
 	}
 }
 
-void CVASTFlanger::prepareToPlay(double sampleRate, int samplesPerBlock) {
-	//m_iSampleRate is set in userOversampling
-	m_iExpectedSamplesPerBlock = samplesPerBlock;
+void CVASTFlanger::allocate(int samplesPerBlock) { //m_iSampleRate is set in useOversampling
 	m_fBuffer.setSize(2, samplesPerBlock * C_OVERSAMPLING_RATIO, false, false, true); //room for both
 	if (!m_bOversampling)
 		m_fBuffer.setSize(2, samplesPerBlock, false, false, true);
 
+	float maxDelayTime =  40.f * 0.001f; // paramDelay.maxValue + paramWidth.maxValue;
+	delayBufferSamples = (int)(maxDelayTime * (float)m_iSampleRate) + 1;
+	if (delayBufferSamples < 1)
+		delayBufferSamples = 1;
+
+	delayBufferChannels = 2;
+	delayBuffer.setSize(delayBufferChannels, delayBufferSamples, false, false, true);
+}
+
+void CVASTFlanger::restart() {
 	reset();
 	
 	const double smoothTime = 0.02;  //check 1e-3?
@@ -199,13 +207,6 @@ void CVASTFlanger::prepareToPlay(double sampleRate, int samplesPerBlock) {
 	m_fFlangerDryWet_smoothed.reset(m_iSampleRate, smoothTime);
 	m_fFlangerGain_smoothed.reset(m_iSampleRate, smoothTime);
 
-	float maxDelayTime =  40.f * 0.001f; // paramDelay.maxValue + paramWidth.maxValue;
-	delayBufferSamples = (int)(maxDelayTime * (float)m_iSampleRate) + 1;
-	if (delayBufferSamples < 1)
-		delayBufferSamples = 1;
-
-	delayBufferChannels = 2;
-	delayBuffer.setSize(delayBufferChannels, delayBufferSamples, false, false, true);
 	delayBuffer.clear();
 
 	delayWritePosition = 0;

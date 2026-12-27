@@ -56,7 +56,8 @@ public:
 	};
 	void init();
 	void releaseResources();
-	void prepareForPlay();
+	void prepareForPlay(); //main thread
+	void silence(); //ends everything, like newly prepared; for the audio thread too
 	void updateVariables();
 	void updateLFO(int lfono);
 	void processAudioBuffer(sRoutingBuffers& routingBuffers, MidiBuffer& midiMessages);

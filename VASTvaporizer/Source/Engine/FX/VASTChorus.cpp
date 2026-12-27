@@ -172,13 +172,13 @@ void CVASTChorus::updateModules()
 	m_ModDelayRight.set(m_fFrequency + 0.02f, m_fDepth, m_fDepth / 2.f);
 }
 
-void CVASTChorus::prepareToPlay(double, int samplesPerBlock) {	
-	//m_iSampleRate is set in use oversampling
-	m_iExpectedSamplesPerBlock = samplesPerBlock;
+void CVASTChorus::allocate(int) { //m_iSampleRate is set in useOversampling
 	m_ModDelayLeft.allocate(m_iSampleRate);
 	m_ModDelayCenter.allocate(m_iSampleRate);
 	m_ModDelayRight.allocate(m_iSampleRate);
+}
 
+void CVASTChorus::restart() {
 	const double smoothTime = 0.02;  
 	m_fChorusRate_hz_smoothed.reset(m_iSampleRate, smoothTime);	
 	m_fChorusDepth_smoothed.reset(m_iSampleRate, smoothTime);

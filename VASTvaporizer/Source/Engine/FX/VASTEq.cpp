@@ -169,9 +169,7 @@ void CVASTEq::reset() {
 	}
 }
 
-void CVASTEq::prepareToPlay(double, int samplesPerBlock) {
-	//m_iSampleRate is set in useroversampling
-	m_iExpectedSamplesPerBlock = samplesPerBlock;
+void CVASTEq::restart() {
 	
 	const double smoothTime = 0.02;
 	m_fEQGain_smoothed.reset(m_iSampleRate, smoothTime);

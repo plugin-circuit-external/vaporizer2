@@ -42,6 +42,11 @@ void CVASTVCFCombFilter::prepareToPlay(double sampleRate, int samplesPerBlock) {
 	m_iExpectedSamplesPerBlock = samplesPerBlock;
 	mDelayLeft.allocate(m_iSampleRate, 1000.0 / 50.0); // down to 50 Hz
 	mDelayRight.allocate(m_iSampleRate, 1000.0 / 50.0);
+	restart();
+}
+
+void CVASTVCFCombFilter::restart() {
+	reset();
 
 	const double smoothTime = 0.15; //experimental - clicks at 0.1, 0.5 works, 
 	m_fCombFrequOffset_smoothed.reset(m_iSampleRate, smoothTime);

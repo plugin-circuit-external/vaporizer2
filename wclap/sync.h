@@ -316,7 +316,7 @@ struct Display
             for (int i = 0; i < 5; ++i)
                 lfo[i][voice] = poly.m_fLastLFOOscValue[i][voice].load();
             for (int slot = 0; slot < M_MODMATRIX_MAX_SLOTS; ++slot)
-                sources[slot][voice] = engine.m_Set.lastModMatrixSourceVal[slot][getSource (p, slot)][voice];
+                sources[slot][voice] = engine.m_Set.lastModMatrixSourceVal[slot][getSource (p, slot)][voice].load();
             for (int i = 0; i < 8; ++i)
             {
                 auto& data = getEnvelope (p, i);
@@ -355,7 +355,7 @@ struct Display
             for (int i = 0; i < 5; ++i)
                 poly.m_fLastLFOOscValue[i][voice].store (lfo[i][voice]);
             for (int slot = 0; slot < M_MODMATRIX_MAX_SLOTS; ++slot)
-                engine.m_Set.lastModMatrixSourceVal[slot][getSource (p, slot)][voice] = sources[slot][voice];
+                engine.m_Set.lastModMatrixSourceVal[slot][getSource (p, slot)][voice].store (sources[slot][voice]);
             for (int i = 0; i < 8; ++i)
             {
                 const auto& e = envelopes[i][voice];

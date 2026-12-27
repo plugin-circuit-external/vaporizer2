@@ -43,7 +43,9 @@ downsampling, choice of the wavetable's octave. The outputs are the same up to r
 - Wavetable mode, MPE, mod wheel link, bend range, tuning, MIDI learn and the presets for program changes are saved with the session. The
   original keeps them in one settings file for all instances.
 - Old presets keep their compatibility mode when saved again.
-- A reset by the host ends the notes and clears filters, delays, envelopes and grains. The same happens when an output isn't finite.
+- A reset by the host ends the notes and clears filters, delays, envelopes and grains, without allocating or changing the size of a buffer.
+  The same happens when an output isn't finite.
+- A wavetable whose fade ended between two blocks, by a reset for example, was lost and the next note crashed. It is taken over now.
 
 ## What differs from the original
 

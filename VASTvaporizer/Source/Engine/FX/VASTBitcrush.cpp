@@ -138,9 +138,7 @@ void CVASTBitcrush::reset() {
 	}
 }
 
-void CVASTBitcrush::prepareToPlay(double, int samplesPerBlock) {
-	//m_iSampleRate is set in useroversampling
-	m_iExpectedSamplesPerBlock = samplesPerBlock;
+void CVASTBitcrush::restart() {
 	reset();
 
 	const double smoothTime = 0.02;

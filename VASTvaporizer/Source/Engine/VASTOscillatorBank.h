@@ -38,7 +38,8 @@ public:
 
 	void recalcWavetable();
 
-	void prepareForPlay(int expectedSamplesPerBlock);
+	void prepareForPlay(int expectedSamplesPerBlock); //main thread
+	void silence(); //ends the fade from one wavetable to the next, for the audio thread too
 	void freeUnusedWavetables(); //main thread
 
 	int getBankno() const;
@@ -88,6 +89,7 @@ private:
 	std::shared_ptr<CVASTWaveTable> m_wavetable_undo_buffered; 
 	std::shared_ptr<CVASTWaveTable> m_wavetable_undo_buffered_before;
 
+	void finishSoftFade(); //whoever holds the engine
 	void keep(const std::shared_ptr<CVASTWaveTable>& wavetable);
 	std::vector<std::shared_ptr<CVASTWaveTable>> m_kept; //only the main thread uses this: it holds every table until nobody else does, so the audio thread never frees one
 	int m_expectedSamplesPerBlock = 0;

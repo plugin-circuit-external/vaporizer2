@@ -113,12 +113,12 @@ void CVASTCombFilterEffect::parameterChanged(const String& parameterID, float ne
 	}
 }
 
-void CVASTCombFilterEffect::prepareToPlay(double , int samplesPerBlock) {
-	//m_iSampleRate is set in useOversampling
-	m_iExpectedSamplesPerBlock = samplesPerBlock;
+void CVASTCombFilterEffect::allocate(int) { //m_iSampleRate is set in useOversampling
 	mDelayLeft.allocate(m_iSampleRate, 1000.0 / 50.0); // down to 50 Hz
 	mDelayRight.allocate(m_iSampleRate, 1000.0 / 50.0);
+}
 
+void CVASTCombFilterEffect::restart() {
 	const double smoothTime = 0.15; //experimental - clicks at 0.1, 0.5 works, 
 	m_fCombFrequOffset_smoothed.reset(m_iSampleRate, smoothTime);
 	m_fCombDryWet_smoothed.reset(m_iSampleRate, smoothTime);

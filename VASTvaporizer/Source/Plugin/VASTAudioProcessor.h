@@ -262,7 +262,7 @@ public:
 	int midiMappingGetParameterIndex(int iCC);
 	int parameterIndexGetMidiMapping(int internalIndex);
 	String midiMappingComponentVariableName(int iCC);
-	int m_iNowLearningMidiParameter = -1;
+	std::atomic<int> m_iNowLearningMidiParameter = -1;
 	String m_iNowLearningMidiParameterVariableName = "";
 	bool writeSettingsToFile();
 	void writeSettingsToFileAsync();

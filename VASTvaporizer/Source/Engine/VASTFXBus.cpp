@@ -223,6 +223,15 @@ void CVASTFXBus::prepareToPlay(double sampleRate, int samplesPerBlock) {
 	m_chainProc->setSize(2, samplesPerBlock * C_OVERSAMPLING_RATIO, false, false, true); //room for both
 	m_chainProc->setSize(2, samplesPerBlock, false, false, true);
 	
+	for (int i = 0; i < effectBus.size(); i++) {
+		//effectBus[i]->effectPlugin->useOversampling(m_Set->m_nSampleRate, effectBus[i]->effectPlugin);
+		effectBus[i]->effectPlugin->useOversampling(m_Set->m_nSampleRate, effectBus[i]->needsOversampling);
+		effectBus[i]->effectPlugin->prepareToPlay(samplesPerBlock);
+	}
+	silence();
+}
+
+void CVASTFXBus::silence() {
 	// Multiband processing
 	m_lowPassBiQuadL.flushDelays();
 	m_lowPassBiQuadR.flushDelays();
@@ -232,9 +241,7 @@ void CVASTFXBus::prepareToPlay(double sampleRate, int samplesPerBlock) {
 	m_Oversampler3.prepareForPlay();
 
 	for (int i = 0; i < effectBus.size(); i++) {
-		//effectBus[i]->effectPlugin->useOversampling(m_Set->m_nSampleRate, effectBus[i]->effectPlugin);
-		effectBus[i]->effectPlugin->useOversampling(m_Set->m_nSampleRate, effectBus[i]->needsOversampling);
-		effectBus[i]->effectPlugin->prepareToPlay(m_Set->m_nSampleRate, samplesPerBlock);
+		effectBus[i]->effectPlugin->restart();
 		if (!effectBus[i]->effectPlugin->shallBeOff()) { //in the middle of its fade too
 			effectBus[i]->effectPlugin->m_iSoftFade = 0;
 			effectBus[i]->effectPlugin->m_bIsOff = true;

@@ -219,25 +219,33 @@ void CVASTSingleNote::silence() {
 		m_fPhaseOffset_smoothed[bank].setCurrentAndTargetValue(0.f);
 		m_fOscWTPos_atNoteOn[bank] = 0.f;
 	}
+	restart();
 }
 
-void CVASTSingleNote::prepareForPlay() {
-	m_softFadeBuffer.setSize(2, m_Set->m_nExpectedSamplesPerBlock, false, false, true);
+void CVASTSingleNote::prepareForPlay() { //main thread
+	const int samplesPerBlock = m_Set->m_nExpectedSamplesPerBlock;
+	m_softFadeBuffer.setSize(2, samplesPerBlock, false, false, true);
 	m_grainTable.reserve(maxGrains);
-	for (int filter = 0; filter < 3; filter++) {
+	for (int filter = 0; filter < 3; filter++)
 		m_VCF[filter]->prepareForPlay();
+	for (int bank = 0; bank < 4; bank++)
+		m_Oscillator[bank].prepareForPlay(samplesPerBlock);
+	m_centerBuffer->setSize(1, samplesPerBlock, false, false, true);
+	m_velocityBuffer->setSize(1, samplesPerBlock, false, false, true);
+	restart();
+}
+
+void CVASTSingleNote::restart() {
+	for (int filter = 0; filter < 3; filter++) {
+		m_VCF[filter]->restart();
 	}
 	for (int bank = 0; bank < 4; bank++) {
 		m_Oscillator[bank].init();
-		m_Oscillator[bank].prepareForPlay(m_Set->m_nExpectedSamplesPerBlock);
 		//m_lastSectionWtPos[bank] = 0.f; //needed?
 	}
 	for (int mseg = 0; mseg < 5; mseg++) {
 		m_VCA.m_MSEG_Envelope[mseg].reset();
 	}
-
-	m_centerBuffer->setSize(1, m_Set->m_nExpectedSamplesPerBlock, false, false, true);
-	m_velocityBuffer->setSize(1, m_Set->m_nExpectedSamplesPerBlock, false, false, true);
 
 	m_OscillatorNoise.init();
 	updateVariables();
@@ -1600,7 +1608,8 @@ void CVASTSingleNote::doWavetableBufferGet(const int bank, CVASTWaveTableOscilla
 
 	// grab the appropriate wavetable
 	if (m_bSoftFadeCycleStarted[bank] && m_bSoftFadeCycleEnded[bank]) {
-		if ((m_localVoiceBankWavetableSoftfade[bank] != nullptr) && ((m_localVoiceBankWavetableSoftfade[bank]->getID() == m_Poly->m_OscBank[bank].m_iSingleNoteSoftFadeID.load()))) {
+		if ((m_localVoiceBankWavetableSoftfade[bank] != nullptr) && ((m_localVoiceBankWavetableSoftfade[bank]->getID() == m_Poly->m_OscBank[bank].m_iSingleNoteSoftFadeID.load()))
+			&& (m_Poly->m_OscBank[bank].getSoftFadeWavetablePointer() != nullptr)) {
 			//cycle already completed for this voice // all done
 			m_localVoiceBankWavetable[bank] = m_Poly->m_OscBank[bank].getNewSharedSoftFadeWavetable(); //continue with soft fade wavetable
 			m_localVoiceBankWavetableSoftfade[bank] = m_Poly->m_OscBank[bank].getNewSharedSoftFadeWavetable();
@@ -1621,6 +1630,9 @@ void CVASTSingleNote::doWavetableBufferGet(const int bank, CVASTWaveTableOscilla
 			}
 		}
 	}
+
+	if (m_localVoiceBankWavetable[bank] == nullptr) //whatever came before: never without a table
+		m_localVoiceBankWavetable[bank] = m_Poly->m_OscBank[bank].getNewSharedWavetable();
 
 #ifdef _DEBUG
 	if (m_bSoftFadeCycleStarted[bank] && !m_bSoftFadeCycleEnded[bank])
@@ -1661,7 +1673,8 @@ void CVASTSingleNote::doWavetableBufferGet(const int bank, CVASTWaveTableOscilla
 		m_fOscWTPos_atNoteOn[bank] = m_fOscWTPos_smoothed[bank].getTargetValue();
 
 		//if a note is started new while softfade cyle is still active this note shall start with softfade wt right away and not add a softfade counter
-		if (m_Poly->m_OscBank[bank].isInSingleNoteSoftFadeCycle() || m_Poly->m_OscBank[bank].m_bWavetableSoftfadeStillRendered.load()) {
+		if ((m_Poly->m_OscBank[bank].getSoftFadeWavetablePointer() != nullptr)
+			&& (m_Poly->m_OscBank[bank].isInSingleNoteSoftFadeCycle() || m_Poly->m_OscBank[bank].m_bWavetableSoftfadeStillRendered.load())) {
 			//all done
 			m_localVoiceBankWavetable[bank] = m_Poly->m_OscBank[bank].getNewSharedSoftFadeWavetable(); //continue with soft fade wavetable
 			m_localVoiceBankWavetableSoftfade[bank] = m_Poly->m_OscBank[bank].getNewSharedSoftFadeWavetable();
@@ -1747,7 +1760,8 @@ void CVASTSingleNote::doWavetableBufferGet(const int bank, CVASTWaveTableOscilla
 				//VDBG("Ending softfade cycle - doWavetableBufferGet Voice " + String(mVoiceNo) + " SoftFadeWTID " + String(m_Poly->m_OscBank[bank].m_iSingleNoteSoftFadeID.load()) + " wtPosPerc " + String(m_currentWTPosFloatPercentage[bank]) + " bank " + String(bank));
 				m_bLastRenderedWTID[bank] = m_localVoiceBankWavetableSoftfade[bank]->getID();
 #endif
-				m_localVoiceBankWavetable[bank] = m_Poly->m_OscBank[bank].getNewSharedSoftFadeWavetable(); //continue with soft fade wavetable
+				if (m_localVoiceBankWavetableSoftfade[bank] != nullptr)
+					m_localVoiceBankWavetable[bank] = m_localVoiceBankWavetableSoftfade[bank]; //continue with soft fade wavetable
 				//m_localVoiceBankWavetableSoftfade[bank] = nullptr; leave soft fade wt for reference
 				vassert(m_localVoiceBankWavetable[bank] != nullptr);
 

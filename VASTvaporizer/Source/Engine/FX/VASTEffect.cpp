@@ -79,7 +79,7 @@ void CVASTEffect::useOversampling(int sampleRate, bool oversample) {
 	m_bOversampling = oversample;
 	m_iSampleRate = oversample ? sampleRate * C_OVERSAMPLING_RATIO : sampleRate;
 	if (changed)
-		prepareToPlay(m_iSampleRate, m_iExpectedSamplesPerBlock);
+		prepareToPlay(m_iExpectedSamplesPerBlock);
 }
 
 bool CVASTEffect::isOff() {

@@ -500,7 +500,8 @@ void CVASTSettings::modMatrixSlotGetValues(int slot, float &value, double &curvy
 	source = *modMatrixValueLookupTable[slot].source;
 	destination = *modMatrixValueLookupTable[slot].destination;
 	polarity = *modMatrixValueLookupTable[slot].polarity;
-	std::copy(std::begin(lastModMatrixSourceVal[slot][source]), std::end(lastModMatrixSourceVal[slot][source]), std::begin(lastSrceVals));
+	for (int voice = 0; voice < C_MAX_POLY; voice++)
+		lastSrceVals[voice] = lastModMatrixSourceVal[slot][source][voice].load(std::memory_order_relaxed);
 	
 	return;
 }
@@ -829,7 +830,7 @@ void CVASTSettings::getMatrixModulationSlotMultiplier(int slot, float& modVal, f
 		}
 	}
 
-	lastModMatrixSourceVal[slot][slotSource][matrixInputState->voiceNo] = sourceVal; //has to depend on slot since randomdrift sources are different per slot
+	lastModMatrixSourceVal[slot][slotSource][matrixInputState->voiceNo].store(sourceVal, std::memory_order_relaxed); //has to depend on slot since randomdrift sources are different per slot
 
 	multiplier = sourceVal;
 

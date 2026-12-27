@@ -158,10 +158,7 @@ void CVASTDistortion::reset() {
 	}
 }
 
-void CVASTDistortion::prepareToPlay(double, int samplesPerBlock) {
-	//m_iSampleRate is set in useroversampling
-	m_iExpectedSamplesPerBlock = samplesPerBlock;
-
+void CVASTDistortion::restart() {
 	float fQ = 1.0;
 	float preShelfGain = -20.0f;
 	m_biQuadPreL.calcBiquad(CVASTBiQuad::LOWSHELF, 800.0f, m_iSampleRate, fQ, preShelfGain);

@@ -184,13 +184,21 @@ void CVASTPhaser::updateLFOFreq() {
 	}
 }
 
-void CVASTPhaser::prepareToPlay(double , int samplesPerBlock) {
-	m_iExpectedSamplesPerBlock = samplesPerBlock;
-	//m_iSampleRate is set in useOversampling
+void CVASTPhaser::allocate(int samplesPerBlock) { //m_iSampleRate is set in useOversampling
 	m_fBuffer.setSize(2, samplesPerBlock * C_OVERSAMPLING_RATIO, false, false, true); //room for both
 	if (!m_bOversampling)
 		m_fBuffer.setSize(2, samplesPerBlock, false, false, true);
 
+	numFiltersPerChannel = c_paramNumFilters;
+
+	if (filters.isEmpty())
+		for (int i = 0; i < 2 * numFiltersPerChannel; ++i)
+			filters.add(new Filter());
+
+	filteredOutputs.resize(2);
+}
+
+void CVASTPhaser::restart() {
 	const double smoothTime = 0.02;  //check 1e-3?
 	m_fPhaserWidth_smoothed.reset(m_iSampleRate, smoothTime);
 	m_fPhaserFeedback_smoothed.reset(m_iSampleRate, smoothTime);
@@ -199,16 +207,10 @@ void CVASTPhaser::prepareToPlay(double , int samplesPerBlock) {
 	m_fPhaserDryWet_smoothed.reset(m_iSampleRate, smoothTime);
 	m_fPhaserGain_smoothed.reset(m_iSampleRate, smoothTime);
 
-	numFiltersPerChannel = c_paramNumFilters;
-
-	if (filters.isEmpty())
-		for (int i = 0; i < 2 * numFiltersPerChannel; ++i)
-			filters.add(new Filter());
 	for (auto* filter : filters) {
 		filter->reset();
 	}
 
-	filteredOutputs.resize(2);
 	filteredOutputs.fill(0.0f);
 
 	sampleCountToUpdateFilters = 0;

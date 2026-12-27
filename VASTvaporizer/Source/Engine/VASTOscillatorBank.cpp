@@ -98,12 +98,15 @@ void CVASTOscillatorBank::beginSoftFade() { //to be called at start of buffer pr
 	}
 	else clearSingleNoteSoftFadeCycle();
 
+	if (!m_bWavetableSoftfadeStillRendered.load() && (m_wavetable_soft_fade != nullptr)) //its fade has ended between two blocks
+		finishSoftFade();
+
 	jassert(m_numEditingSoftFadeNext.load() >= 0);
 	if (m_numEditingSoftFadeNext.load() < 0)
 		m_numEditingSoftFadeNext.store(0); //Safety CHECK
 
-	if ((m_wavetable_soft_fade_next.get() != nullptr) || (m_wavetable_soft_fade.get() != nullptr)) {  //avoid atomic lock
-		if ((m_wavetable_soft_fade_next != nullptr) || (m_wavetable_soft_fade != nullptr)) {
+	if (m_wavetable_soft_fade_next.get() != nullptr) {  //avoid atomic lock
+		if (m_wavetable_soft_fade_next != nullptr) { //never fade to nothing
 			if ((m_numEditingSoftFadeNext == 0) && (!m_bWavetableSoftfadeStillRendered.load())) {
                 /* ------------------------------------------------------------------------------------------------ */
                 /*                        Begin Softfade Cycle                                                      */
@@ -149,6 +152,32 @@ void CVASTOscillatorBank::beginSoftFade() { //to be called at start of buffer pr
 	} //else do nothing
 }
 
+void CVASTOscillatorBank::finishSoftFade() { //m_kept still holds the old one: nothing is freed here
+	m_wavetable = m_wavetable_soft_fade;
+
+	m_wavetable_soft_fade = nullptr;
+
+	m_bWtSoftChangedFdv.store(true);
+	m_bWtSoftChangedOsc.store(true);
+	m_bWtSoftChangedOscEditor.store(true);
+	m_bWtSoftChangedPos.store(true);
+	m_bWtSoftChangedStructure.store(true);
+	m_bWavetableSoftfadeStillRendered.store(false);
+	m_iSingleNoteSoftFadeID.store(-1);
+	m_bWavetableSoftfadePickedUp.store(false);
+}
+
+void CVASTOscillatorBank::silence() {
+	clearSingleNoteSoftFadeCycle();
+	if (m_wavetable_soft_fade != nullptr)
+		finishSoftFade();
+	m_bWavetableSoftfadeStillRendered.store(false);
+	m_bWavetableSoftfadePickedUp.store(false);
+	m_iSingleNoteSoftFadeID.store(-1);
+	if (m_wavetable != nullptr) //the next one, which may still be edited, begins with the next block
+		m_wavetable->forgetPlaying();
+}
+
 bool CVASTOscillatorBank::endSoftFade() { //to be called at start of buffer processing
 	bool lResult = true;
 	
@@ -175,18 +204,7 @@ bool CVASTOscillatorBank::endSoftFade() { //to be called at start of buffer proc
                 /* ------------------------------------------------------------------------------------------------ */
 				VDBG(">>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>>endSoftFade merged - editing threads#: " << m_numEditingSoftFadeNext << " replacing WT " << m_wavetable->getID() << " with new WT " << m_wavetable_soft_fade->getID());
 
-				m_wavetable = m_wavetable_soft_fade;
-
-				m_wavetable_soft_fade = nullptr;
-
-				m_bWtSoftChangedFdv.store(true);
-				m_bWtSoftChangedOsc.store(true);
-				m_bWtSoftChangedOscEditor.store(true);
-				m_bWtSoftChangedPos.store(true);
-				m_bWtSoftChangedStructure.store(true);
-                m_bWavetableSoftfadeStillRendered.store(false);
-				m_iSingleNoteSoftFadeID.store(-1);
-				m_bWavetableSoftfadePickedUp.store(false);
+				finishSoftFade();
 
 				lResult = true;
                 /* ------------------------------------------------------------------------------------------------ */

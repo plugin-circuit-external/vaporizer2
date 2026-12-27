@@ -19,7 +19,13 @@ public:
 	virtual void init() = 0;
 	virtual void initCompatibilityParameters() = 0; //new parameters go here
 	virtual void initCompatibilityParameters5() = 0; //new parameters go here
-	virtual void prepareToPlay(double sampleRate, int expedtedSamplesPerBlock) = 0;
+	void prepareToPlay(int expectedSamplesPerBlock) { //main thread
+		m_iExpectedSamplesPerBlock = expectedSamplesPerBlock;
+		allocate(expectedSamplesPerBlock);
+		restart();
+	}
+	virtual void allocate(int) {} //main thread: everything whose size depends on the rate or the block
+	virtual void restart() = 0; //like newly started; for the audio thread too: must not allocate
 	//virtual void reset() = 0; //called initially and when switched off
 	virtual void updateTiming() = 0;
 	virtual void releaseResources() = 0;

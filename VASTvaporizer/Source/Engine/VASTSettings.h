@@ -162,7 +162,7 @@ public:
 	void resize(int numSamples, bool dontFreeMem) { //dontFreeMem false means 20% additional no-op time
 
 		bool doResize = false;
-		if (numSamples > m_numSamplesReal) {
+		if (numSamples > m_numSamplesReal || (!dontFreeMem && numSamples != m_numSamplesReal)) { //smaller only when preparing: the wavetables size their buffers like these
 			m_numSamplesReal = numSamples; // dynamically expand buffers to new maximum
 			doResize = true;
 		}
@@ -384,8 +384,8 @@ public:
 	bool m_bPitchBendCenter = true;
 	int m_iBendRange = 1; //up and down in semitones
 
-	int m_uMaxPoly = C_MAX_POLY;
-	int m_uTargetMaxPoly = POLY16;
+	std::atomic<int> m_uMaxPoly = C_MAX_POLY;
+	std::atomic<int> m_uTargetMaxPoly = POLY16;
 
 	//MPE Brightness
 	MYUINT iMPETimbre[C_MAX_POLY];
@@ -423,7 +423,7 @@ public:
     bool modMatrixSrceSet[M_MODMATRIX_MAX_SOURCES];
     bool modMatrixSlotUsed[M_MODMATRIX_MAX_SLOTS];
     int modMatrixSlotDest[M_MODMATRIX_MAX_SLOTS];
-	float lastModMatrixSourceVal[M_MODMATRIX_MAX_SLOTS][M_MODMATRIX_MAX_SOURCES][C_MAX_POLY];
+	std::atomic<float> lastModMatrixSourceVal[M_MODMATRIX_MAX_SLOTS][M_MODMATRIX_MAX_SOURCES][C_MAX_POLY];
 	modMatrixValueLookup modMatrixValueLookupTable[M_MODMATRIX_MAX_SLOTS];
 
 	float m_fDriftLfoSlow[M_MODMATRIX_MAX_SLOTS];

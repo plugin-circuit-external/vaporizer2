@@ -18,7 +18,8 @@ public:
 	//==============================================================================
 
 	void init();
-	void prepareToPlay(double sampleRate, int samplesPerBlock);
+	void prepareToPlay(double sampleRate, int samplesPerBlock); //main thread
+	void restart(); //for the audio thread too
 	void reset(); //called when switch toggled
 	void processBlock(dsp::AudioBlock<float> filterBlock, const int numSamples);
 

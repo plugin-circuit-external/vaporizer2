@@ -240,9 +240,7 @@ void CVASTMultibandCompressor::reset() {
 
 //==============================================================================
 
-void CVASTMultibandCompressor::prepareToPlay(double, int samplesPerBlock) {
-	//m_iSampleRate is set in userOversampling
-	m_iExpectedSamplesPerBlock = samplesPerBlock;
+void CVASTMultibandCompressor::restart() {
 	for (auto& band : m_bands)
 		band.prepare(m_iSampleRate);
 	m_fMBCompFcLow_smoothed.reset(m_iSampleRate, 0.02);

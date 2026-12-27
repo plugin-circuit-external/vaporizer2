@@ -136,10 +136,7 @@ void CVASTFormantFilter::parameterChanged(const String& parameterID, float newVa
 	}
 }
 
-void CVASTFormantFilter::prepareToPlay(double , int samplesPerBlock) {
-	//m_iSampleRate is set in useroversampling;
-	m_iExpectedSamplesPerBlock = samplesPerBlock;
-
+void CVASTFormantFilter::restart() {
 	reset();
 	const double smoothTime = 0.02; 
 	m_fFormantVowelMix_smoothed.reset(m_iSampleRate, smoothTime);

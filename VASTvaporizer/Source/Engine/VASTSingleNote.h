@@ -59,8 +59,9 @@ public:
     
 	void init();
 
-	void prepareForPlay();
-	void silence(); //forgets the note at once
+	void prepareForPlay(); //main thread
+	void restart();
+	void silence(); //forgets the note at once, like newly prepared; for the audio thread too
 	void updateVariables();
 
 	MYUINT getChannel() const;

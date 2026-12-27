@@ -142,7 +142,7 @@ bool CVASTXperience::needsStructuralChange() const {
 
 void CVASTXperience::makeStructuralChanges() {
 	if (m_Set.m_uTargetMaxPoly != m_Set.m_uMaxPoly) {
-		m_Set.m_uMaxPoly = m_Set.m_uTargetMaxPoly;
+		m_Set.m_uMaxPoly = m_Set.m_uTargetMaxPoly.load();
 		m_Poly.init();
 	}
 	if (m_bOversampleBus1_changed.exchange(false))
@@ -175,27 +175,28 @@ bool CVASTXperience::prepareForPlay(double sampleRate, int expectedSamplesPerBlo
 	m_bOversampleBus2_changed = false;
 	m_bOversampleBus3_changed = false;
 	makeStructuralChanges();
-	reset();
+
+	m_Set.m_RoutingBuffers.resize(samplesPerBlock, false); //false means free memory
+	m_Poly.prepareForPlay();
+	m_fxBus1.prepareToPlay(m_Set.m_nSampleRate, samplesPerBlock);
+	m_fxBus2.prepareToPlay(m_Set.m_nSampleRate, samplesPerBlock);
+	m_fxBus3.prepareToPlay(m_Set.m_nSampleRate, samplesPerBlock);
+	restart();
 
 	oscilloscopeRingBuffer.reset(new VASTRingBuffer<float>(1, OGL2D_RING_BUFFER_SIZE));
 	return true;
 }
 
-//allocates only when the rate or the block size changed
+//for the audio thread: clears what sounds, changes no sizes and touches nothing that the main thread owns
 void CVASTXperience::reset() {
-	const int samplesPerBlock = m_Set.m_nExpectedSamplesPerBlock;
+	m_Poly.silence();
+	m_fxBus1.silence();
+	m_fxBus2.silence();
+	m_fxBus3.silence();
+	restart();
+}
 
-	//adjust all buffers
-	m_Set.m_RoutingBuffers.resize(samplesPerBlock, false); //false means free memory
-
-	//Poly
-	m_Poly.prepareForPlay();
-
-	//FX Bus
-	m_fxBus1.prepareToPlay(m_Set.m_nSampleRate, samplesPerBlock);
-	m_fxBus2.prepareToPlay(m_Set.m_nSampleRate, samplesPerBlock);
-	m_fxBus3.prepareToPlay(m_Set.m_nSampleRate, samplesPerBlock);
-	
+void CVASTXperience::restart() {
 	m_Set.modMatrixCalcBuffers();
 
 	m_Set.m_fMasterVolume_smoothed.setCurrentAndTargetValue(pow(10.0, *m_Set.m_State->m_fMasterVolumedB / 20.0));  // take next value

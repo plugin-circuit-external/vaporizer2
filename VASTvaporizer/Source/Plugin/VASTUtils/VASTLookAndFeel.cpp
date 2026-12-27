@@ -771,7 +771,7 @@ void VASTLookAndFeel::drawButtonText(Graphics& g, TextButton& button, bool /*isM
 
 	//CHVAST
 	if (textWidth > 0)
-		g.drawText(button.getButtonText(), leftIndent, yIndent, textWidth, button.getHeight() - yIndent * 2, Justification::centred, false);
+		g.drawText(button.getButtonText(), leftIndent - textWidth, yIndent, textWidth * 3, button.getHeight() - yIndent * 2, Justification::centred, false); //a text wider than its room vanished
 
 	/*		g.drawFittedText(button.getButtonText(),
 	leftIndent, yIndent, textWidth, button.getHeight() - yIndent * 2,

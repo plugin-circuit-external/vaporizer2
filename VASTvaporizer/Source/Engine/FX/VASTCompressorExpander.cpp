@@ -131,10 +131,7 @@ void CVASTCompressorExpander::reset() {
 
 //==============================================================================
 
-void CVASTCompressorExpander::prepareToPlay (double , int samplesPerBlock) {
-	//m_iSampleRate is set in useoversampling
-	m_iExpectedSamplesPerBlock = samplesPerBlock;
-
+void CVASTCompressorExpander::restart() {
 	//Smoothing gain changes?
 	/*
 	const double smoothTime = 1e-3;

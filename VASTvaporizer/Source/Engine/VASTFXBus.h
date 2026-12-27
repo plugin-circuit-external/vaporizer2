@@ -41,7 +41,8 @@ public:
 	void initCompatibilityParameters();
 	void initCompatibilityParameters5();
 
-	void prepareToPlay(double sampleRate, int samplesPerBlock);
+	void prepareToPlay(double sampleRate, int samplesPerBlock); //main thread
+	void silence(); //clears all effects, for the audio thread too
 	void processBuffers(sRoutingBuffers& routingBuffers, MidiBuffer& midiBuffer);
 	void updateTiming();
 	OwnedArray<insertEffect> effectBus;

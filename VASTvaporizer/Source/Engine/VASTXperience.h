@@ -45,7 +45,6 @@ public:
 	void init() override {};
 	void initCompatibilityParameters() override {}; //implemented in state
 	void initCompatibilityParameters5() override {}; //new parameters go here
-	void prepareToPlay(double, int) override {};
 	void releaseResources() override {};
 	void processBlock(AudioSampleBuffer&, MidiBuffer&, const int) override {};
 	void getStateInformation(MemoryBlock&) override {};
@@ -102,7 +101,8 @@ public:
 	float m_h_Left[1024];
 	float m_h_Right[1024];
 
-	void reset();
+	void reset(); //audio thread
+	void restart() override;
 	void beginSoftFade();
 	void endSoftFade();
 

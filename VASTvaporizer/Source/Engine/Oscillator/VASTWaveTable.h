@@ -135,7 +135,8 @@ public:
 	void getValueTreeState(ValueTree* tree, UndoManager* undoManager);
 	bool setValueTreeState(ValueTree* tree, int wtMode);
 
-	void prepareForPlay(int expectedSamplesPerBlock);
+	void prepareForPlay(int expectedSamplesPerBlock); //main thread
+	void forgetPlaying(); //like one that has never been played, for the audio thread too
 	void createAllFreqs(int wtMode); //before the audio thread gets the table
 	
 	void markAllWTFreqsDirty(); //need recalc

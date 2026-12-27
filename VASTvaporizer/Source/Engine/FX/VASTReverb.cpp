@@ -155,9 +155,11 @@ void CVASTReverb::init() {
 	reset();
 }
 
-void CVASTReverb::prepareToPlay(double , int samplesPerBlock) {
-	m_iExpectedSamplesPerBlock = samplesPerBlock;
-	//m_iSampleRate is set in useOversampling
+void CVASTReverb::allocate(int) { //m_iSampleRate is set in useOversampling
+	m_room.allocate(m_iSampleRate);
+}
+
+void CVASTReverb::restart() {
 	// up to 2 seconds predelay
 
 	const double smoothTime = 0.02;  //check 1e-3?
@@ -187,8 +189,6 @@ void CVASTReverb::prepareToPlay(double , int samplesPerBlock) {
 	m_fDampingMod = *m_fReverbDamping;
 	m_fReverbFeedback_smoothed.setTargetValue(*m_fReverbFeedback);
 	m_fFeedbackMod = *m_fReverbFeedback;
-
-	m_room.allocate(m_iSampleRate);
 
 	reset(); //CHECK NEW
 	m_plateReverb.setSampleRate(m_iSampleRate);

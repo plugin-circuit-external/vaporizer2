@@ -1823,7 +1823,7 @@ void CVASTWaveTable::changeWaveTableFreq(int wtPos, int tableindex, int len, VAS
 	wtheader.changeCounter+=1;
 }
 
-void CVASTWaveTable::prepareForPlay(int expectedSamplesPerBlock) {
+void CVASTWaveTable::forgetPlaying() {
 	std::fill(std::begin(m_fLastWTPosPerc_begin), std::end(m_fLastWTPosPerc_begin), 0.f);
 	std::fill(std::begin(m_fLastWtFXVal_begin), std::end(m_fLastWtFXVal_begin), 0.f);
 	std::fill(std::begin(m_iLastWtFXType_begin), std::end(m_iLastWtFXType_begin), 0);
@@ -1844,6 +1844,10 @@ void CVASTWaveTable::prepareForPlay(int expectedSamplesPerBlock) {
 			freq.forgotten = true;
 		}
 	}
+}
+
+void CVASTWaveTable::prepareForPlay(int expectedSamplesPerBlock) {
+	forgetPlaying();
 	bool releaseMemory = true;
 	m_oscBuffer->setSize(1, expectedSamplesPerBlock, false, false, !releaseMemory);
 	m_x0_curPos->setSize(1, expectedSamplesPerBlock, false, false, !releaseMemory); //keep symmetry
