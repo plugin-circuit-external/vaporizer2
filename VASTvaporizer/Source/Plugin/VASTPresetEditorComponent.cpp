@@ -594,17 +594,17 @@ VASTPresetEditorComponent::VASTPresetEditorComponent (AudioProcessorEditor *edit
     logEditorComponent->setOpaque(true);
 #endif
 
+    //a page has no folders to choose from
+	c_folderSelect->setEnabled(false);
+	c_folderWTSelect->setEnabled(false);
+	c_folderWavSelect->setEnabled(false);
+	c_disableGFX->setEnabled(false); //there is no OpenGL
     return; //dont call setSize
     //[/UserPreSize]
 
     setSize (800, 575);
 
 
-    //a page has no folders to choose from
-	c_folderSelect->setEnabled(false);
-	c_folderWTSelect->setEnabled(false);
-	c_folderWavSelect->setEnabled(false);
-	c_disableGFX->setEnabled(false); //there is no OpenGL
 
     //[Constructor] You can add your own custom stuff here..
     //[/Constructor]
