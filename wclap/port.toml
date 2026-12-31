@@ -47,6 +47,7 @@ notice = ["kit:licenses/ISC.txt"]
 
 [[component]]
 name = "AnaMark Tuning Library"
+note = "changed: a formula must refer to notes of the scale"
 license = "MIT"
 url = "https://github.com/zardini123/AnaMark-Tuning-Library"
 revision = "9d6160141f53235807ac65381ab3839a35ab4856"

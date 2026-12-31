@@ -27,6 +27,8 @@ These parts followed textbooks or tutorials without a licence. They are written 
 multiband compressor, delay lines of chorus, flanger, phaser, delay and comb filter, one-pole and state variable filters, 4x over- and
 downsampling, choice of the wavetable's octave. The outputs are the same up to rounding.
 
+The pink noise filter in `VASTWaveTableOscillator.cpp` uses the coefficients Paul Kellet published for his 'instrumentation grade' pink noise filter.
+
 ## What was changed
 
 - No locks, allocations or files on the audio thread. Presets, wavetables, samples and tunings are built on the main thread and swapped in.
@@ -46,6 +48,7 @@ downsampling, choice of the wavetable's octave. The outputs are the same up to r
 - A reset by the host ends the notes and clears filters, delays, envelopes and grains, without allocating or changing the size of a buffer.
   The same happens when an output isn't finite.
 - A wavetable whose fade ended between two blocks, by a reset for example, was lost and the next note crashed. It is taken over now.
+- A tuning file whose formula refers to a note outside 0 to 127, or ends too early, is rejected like one with another syntax error.
 
 ## What differs from the original
 

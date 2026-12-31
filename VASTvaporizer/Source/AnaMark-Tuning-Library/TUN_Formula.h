@@ -15,6 +15,7 @@
 
 #pragma warning( disable : 4786 )
 
+#include <algorithm>
 #include <cmath>
 
 #include "TUN_Error.h"
@@ -69,9 +70,24 @@ struct SRVParam
 	}
 
 
+	// Does the reference stay within the scale for all notes from the first to the last?
+	bool IsInsideScale(long lFirstNote, long lLastNote) const
+	{
+		switch ( m_paramtype )
+		{
+		case t_AbsRef:	return (m_lRef >= 0) && (m_lRef < MaxNumOfNotes);
+		case t_RelRef:	return (m_lRef >= -lFirstNote) && (m_lRef < MaxNumOfNotes - lLastNote);
+		default:		return true;
+		}
+	}
+
+
 	// Set RVParameter from string with error checking
 	bool SetFromStr(const std::string & str, std::string::size_type & pos)
 	{
+		if ( pos >= str.size() )
+			return false;
+
 		switch ( str.at(pos) )
 		{
 		case '=':	m_paramtype = t_AbsRef;	return strx::Eval(str, ++pos, m_lRef);
@@ -207,9 +223,9 @@ public:
 			case '~': // Loop function
 				if ( !strx::Eval(strFormula, pos, m_lLoop) )
 					return false;
-				if ( m_lMyIndex + m_lLoop < 0 )
+				if ( m_lLoop < -m_lMyIndex )
 					m_lLoop = -GetOpenLoopValue();
-				if ( m_lMyIndex + m_lLoop >= MaxNumOfNotes )
+				if ( m_lLoop >= MaxNumOfNotes - m_lMyIndex )
 					m_lLoop = GetOpenLoopValue();
 				break;
 			default: // Unknown -> syntax error
@@ -217,7 +233,11 @@ public:
 			}
 		}
 
-		return true;
+		// The notes that Apply() goes through. A reference to a note outside the scale is an error, too
+		const long	lLastOfLoop = m_lMyIndex + m_lLoop + ( m_lLoop > 0 ? -1 : m_lLoop < 0 ? +1 : 0 );
+		const long	lFirstNote = ( m_lLoop < 0 ? std::max(lLastOfLoop, 0L) : m_lMyIndex );
+		const long	lLastNote = ( m_lLoop > 0 ? std::min(lLastOfLoop, MaxNumOfNotes - 1) : m_lMyIndex );
+		return m_rvpRangeHz.IsInsideScale(lFirstNote, lLastNote) && m_rvpShiftHz.IsInsideScale(lFirstNote, lLastNote);
 	}
 
 
