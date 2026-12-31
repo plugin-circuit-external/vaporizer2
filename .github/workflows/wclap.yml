@@ -18,5 +18,4 @@ jobs:
     uses: plugin-circuit-external/circuit-forge/.github/workflows/port.yml@main
     with:
       name: vaporizer2
-      submodules: VASTvaporizer/Source/AnaMark-Tuning-Library
       release: ${{ inputs.release == true }}

@@ -3,7 +3,7 @@
 WCLAP port of [Vaporizer2](https://github.com/VASTDynamics/Vaporizer2) 3.5.0 by VAST Dynamics (GPL-3.0), with the later fix 8164c695 for the
 preset list. It is not an official build.
 
-Build: `scripts/build-port.sh ../vaporizer2` in `circuit-forge`, with the submodule `VASTvaporizer/Source/AnaMark-Tuning-Library`.
+Build: `scripts/build-port.sh ../vaporizer2` in `circuit-forge`.
 
 ## The editor
 
