@@ -297,7 +297,7 @@ bool CVASTWaveTable::setValueTreeState(ValueTree* tree, int wtMode) { //load
 
 				float fl = *(float*)(&sint);
 
-				wtp.naiveTable[n] = std::isfinite(fl) ? jlimit(-1000.f, 1000.f, fl) : 0.f;
+				wtp.naiveTable[n] = std::isfinite(fl) ? jlimit(-10.f, 10.f, fl) : 0.f;
 				pos = pos + 8;
 			}
 		}

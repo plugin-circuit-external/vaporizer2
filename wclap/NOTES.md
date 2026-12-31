@@ -31,7 +31,7 @@ downsampling, choice of the wavetable's octave. The outputs are the same up to r
 
 - No locks, allocations or files on the audio thread. Presets, wavetables, samples and tunings are built on the main thread and swapped in.
 - Damaged sessions and presets are refused or limited: wavetables, samples, step counts, effect order. The original crashed or wrote past its
-  buffers.
+  buffers. A wave of a damaged session stays below ±10 (+20 dBFS).
 - Notes hung after "all notes off", a preset change and with the sustain pedal on several channels.
 - The last preset was missing in the preset browser.
 - Off, the arpeggiator still collected every note.
